@@ -1,5 +1,13 @@
-import { diagnoseLine, findUnrecognizedLines, misspeltLabel, transformDocument, wrapPlainText } from "./transform";
+import {
+  diagnoseLine,
+  findUnrecognizedLines,
+  misspeltLabel,
+  recolorDocument,
+  transformDocument,
+  wrapPlainText,
+} from "./transform";
 import { highlightLine, markTypo } from "./highlightHtml";
+import { clearFormatting } from "./blockEdit";
 
 describe("wrapPlainText", () => {
   describe("input that already has block structure", () => {
@@ -590,6 +598,51 @@ describe("diagnoseLine", () => {
     });
   });
 
+  describe("check color that disagrees with the bracket", () => {
+    it("flags a green check whose bracket says Failure", () => {
+      const result = diagnoseLine(
+        '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Medium: Failure]</span> — x</p>'
+      );
+
+      expect(result).toBe("[Medium: Failure] is colored green like a Success. Pick Failure below to color it red.");
+    });
+
+    it("flags a red check whose bracket says Critical Success", () => {
+      const result = diagnoseLine(
+        '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check failure">[Godly: Critical Success]</span> — x</p>'
+      );
+
+      expect(result).toBe(
+        "[Godly: Critical Success] is colored red like a Failure. Pick Success below to color it green."
+      );
+    });
+
+    it("accepts a red Critical Failure", () => {
+      const result = diagnoseLine(
+        '<p class="de-convo"><span class="de-skill drama">DRAMA</span> <span class="de-check failure">[Formidable: Critical Failure]</span> — O.</p>'
+      );
+
+      expect(result).toBeNull();
+    });
+
+    it("leaves free-form bracket wording alone whatever its color", () => {
+      const result = diagnoseLine(
+        '<p class="de-convo"><span class="de-skill drama">DRAMA</span> <span class="de-check success">[Formidable: Botched, gloriously]</span> — O.</p>'
+      );
+
+      expect(result).toBeNull();
+    });
+
+    it("does not rewrite the line when coloring the document", () => {
+      const input =
+        '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Medium: Failure]</span> — x</p>';
+
+      const result = transformDocument(input);
+
+      expect(result).toBe(input);
+    });
+  });
+
   describe("uncolored outcome brackets", () => {
 
     it("quotes a bracket missing the colon and shows the expected shape", () => {
@@ -671,5 +724,69 @@ describe("markTypo", () => {
     const highlighted = highlightLine("<p><strong>R&D</strong> — x</p>");
 
     expect(markTypo(highlighted, "R&D")).toContain('<span class="tok-typo">R&amp;D</span>');
+  });
+});
+
+describe("recolorDocument", () => {
+  it("colors a line written as a check", () => {
+    const input = "<p>LOGIC [Easy: Success] — Hm.</p>";
+
+    const result = recolorDocument(input);
+
+    expect(result).toContain('<span class="de-skill logic">LOGIC</span>');
+  });
+
+  it("leaves a line the writer un-formatted as plain text", () => {
+    const cleared = "<p>LOGIC [Easy: Success] — Hm.</p>";
+    const input = `<p>Before.</p>\n${cleared}\n<p><strong>VOLITION</strong> [Easy: Success] — Go.</p>`;
+
+    const result = recolorDocument(input, new Set([cleared]));
+
+    expect(result.split("\n")).toEqual([
+      "<p>Before.</p>",
+      cleared,
+      '<p class="de-convo"><span class="de-skill volition">VOLITION</span> <span class="de-check success">[Easy: Success]</span> — Go.</p>',
+    ]);
+  });
+
+  it("matches kept lines regardless of surrounding whitespace", () => {
+    const cleared = "<p>LOGIC [Easy: Success] — Hm.</p>";
+
+    const result = recolorDocument(`  ${cleared}`, new Set([cleared]));
+
+    expect(result).toBe(`  ${cleared}`);
+  });
+});
+
+describe("Remove formatting, then clicking out of the HTML box", () => {
+  const colored =
+    '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Success]</span> — Hm.</p>';
+
+  it("keeps the un-formatted line plain when it is remembered", () => {
+    const cleared = clearFormatting(colored);
+    const remembered = new Set([cleared.trim()]);
+
+    const result = recolorDocument(`<p>Intro.</p>\n${cleared}`, remembered);
+
+    expect(result).toBe(`<p>Intro.</p>\n${cleared}`);
+    expect(diagnoseLine(cleared)).not.toBeNull();
+  });
+
+  it("re-colors the un-formatted line if nothing remembers it (the old bug)", () => {
+    const cleared = clearFormatting(colored);
+
+    const result = recolorDocument(cleared);
+
+    expect(result).toContain('<span class="de-skill logic">LOGIC</span>');
+  });
+
+  it("colors the line again once its text has been edited", () => {
+    const cleared = clearFormatting(colored);
+    const remembered = new Set([cleared.trim()]);
+    const edited = cleared.replace("Hm.", "Hm, actually.");
+
+    const result = recolorDocument(edited, remembered);
+
+    expect(result).toContain('<span class="de-skill logic">LOGIC</span>');
   });
 });

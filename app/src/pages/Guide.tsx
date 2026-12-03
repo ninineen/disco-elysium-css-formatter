@@ -144,6 +144,13 @@ export default function Guide() {
 
       <section className="guide-section">
         <h3>Pasting plain text</h3>
+        <aside className="home-protip home-protip-warning guide-warning" aria-label="Plain text warning">
+          <span className="home-protip-sparkle" aria-hidden="true">!</span>
+          <p>
+            Heads up: plain text support is best-effort and might be buggy. If a line doesn't
+            get colored, look for the red bar in the preview and click the line to see why
+          </p>
+        </aside>
         <ul className="guide-list">
           <li>No HTML? Paste it anyway. Each line becomes its own paragraph</li>
           <li>

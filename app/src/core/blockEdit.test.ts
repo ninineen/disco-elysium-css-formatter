@@ -1,4 +1,5 @@
 import {
+  ensureEmDash,
   DIFFICULTIES,
   applyDifficulty,
   applyOutcome,
@@ -72,10 +73,10 @@ describe("applySkill", () => {
     );
   });
 
-  it("prepends a skill span when no label is found", () => {
+  it("prepends a skill span and an em dash when no label is found", () => {
     const out = applySkill("<p>Your hand clenches.</p>", "SHIVERS");
     expect(out).toBe(
-      '<p class="de-convo"><span class="de-skill shivers">SHIVERS</span> Your hand clenches.</p>'
+      '<p class="de-convo"><span class="de-skill shivers">SHIVERS</span> — Your hand clenches.</p>'
     );
   });
 
@@ -169,7 +170,7 @@ describe("applyVoice", () => {
   it("converts a <strong> bench label into a voice span", () => {
     const out = applyVoice("<p><strong>THE PARTNER</strong> [Entered] — body</p>", "THE PARTNER");
     expect(out).toBe(
-      '<p class="de-bench"><span class="de-voice partner">THE PARTNER</span> [Entered] — body</p>'
+      '<p class="de-bench"><span class="de-voice partner">THE PARTNER</span> <span class="de-ruling">[Entered]</span> — body</p>'
     );
   });
 
@@ -265,5 +266,132 @@ describe("parseBlock — difficulty", () => {
 
   it("returns null for a bracket with no tier", () => {
     expect(parseBlock("<p>LOGIC [—] — x</p>").difficulty).toBeNull();
+  });
+});
+
+describe("em dash after menu edits", () => {
+  it("adds the dash after the bracket when Success is picked on a bracketless line", () => {
+    const line = '<p class="de-convo"><span class="de-skill logic">LOGIC</span> Something is off.</p>';
+
+    const out = applyOutcome(line, "success");
+
+    expect(out).toBe(
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> ' +
+        '<span class="de-check success">[Medium: Success]</span> — Something is off.</p>'
+    );
+  });
+
+  it("turns a hyphen after the bracket into an em dash", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Success]</span> - Hm.</p>';
+
+    const out = applyDifficulty(line, "Formidable");
+
+    expect(out).toBe(
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Formidable: Success]</span> — Hm.</p>'
+    );
+  });
+
+  it("turns an en dash into an em dash", () => {
+    const line = "<p><strong>LOGIC</strong> [Easy: Success] – Hm.</p>";
+
+    const out = applySkill(line, "VOLITION");
+
+    expect(out).toContain("</span> — Hm.</p>");
+  });
+
+  it("keeps a mood tag before the dash", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill limbic-system">LIMBIC SYSTEM</span> (already crying) I was dreaming.</p>';
+
+    const out = applySkill(line, "ANCIENT REPTILIAN BRAIN");
+
+    expect(out).toBe(
+      '<p class="de-convo"><span class="de-skill ancient-reptilian-brain">ANCIENT REPTILIAN BRAIN</span> (already crying) — I was dreaming.</p>'
+    );
+  });
+
+  it("leaves a line that already has the dash as it was", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill limbic-system">LIMBIC SYSTEM</span> (already crying) — I was dreaming.</p>';
+
+    const out = ensureEmDash(line);
+
+    expect(out).toBe(line);
+  });
+
+  it("leaves a stub with no text after the bracket alone", () => {
+    const line = '<p class="de-convo"><span class="de-skill logic">LOGIC</span> [—]</p>';
+
+    const out = ensureEmDash(line);
+
+    expect(out).toBe(line);
+  });
+
+  it("adds the dash after a bench ruling", () => {
+    const line = '<p><strong>THE BOY</strong> [Standing order] Hold the line.</p>';
+
+    const out = applyVoice(line, "THE PARTNER");
+
+    expect(out).toContain('<span class="de-ruling">[Standing order]</span> — Hold the line.</p>');
+  });
+
+  it("does not add a dash when the edit changed nothing", () => {
+    const line = "<p>Plain prose, no label.</p>";
+
+    const out = applyOutcome(line, "success");
+
+    expect(out).toBe(line);
+  });
+
+  it("leaves Remove formatting without a dash change", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Success]</span> — Hm.</p>';
+
+    const out = clearFormatting(line);
+
+    expect(out).toBe("<p>LOGIC [Easy: Success] — Hm.</p>");
+  });
+});
+
+describe("applyVoice on lines that aren't colored yet", () => {
+  it("colors the voice and wraps its ruling bracket", () => {
+    const line = "<p><strong>THE BOY</strong> [Standing order] — Hold the line.</p>";
+
+    const out = applyVoice(line, "THE BOY");
+
+    expect(out).toBe(
+      '<p class="de-bench"><span class="de-voice boy">THE BOY</span> ' +
+        '<span class="de-ruling">[Standing order]</span> — Hold the line.</p>'
+    );
+  });
+
+  it("wraps the ruling after a bare, unbolded voice name", () => {
+    const line = "<p>THE LIEUTENANT [Overruled] — No.</p>";
+
+    const out = applyVoice(line, "THE LIEUTENANT");
+
+    expect(out).toBe(
+      '<p class="de-bench"><span class="de-voice lieutenant">THE LIEUTENANT</span> ' +
+        '<span class="de-ruling">[Overruled]</span> — No.</p>'
+    );
+  });
+
+  it("keeps the ruling's free-form text exactly", () => {
+    const line = "<p><strong>THE PARTNER</strong> [Struck, with prejudice] — Again.</p>";
+
+    const out = applyVoice(line, "THE PARTNER");
+
+    expect(out).toContain('<span class="de-ruling">[Struck, with prejudice]</span>');
+  });
+
+  it("adds no ruling when the line has no bracket", () => {
+    const line = "<p>He is owed the reason anyway.</p>";
+
+    const out = applyVoice(line, "THE PARTNER");
+
+    expect(out).toBe(
+      '<p class="de-bench"><span class="de-voice partner">THE PARTNER</span> — He is owed the reason anyway.</p>'
+    );
   });
 });
