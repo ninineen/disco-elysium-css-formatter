@@ -82,7 +82,7 @@ function ensureConvo(line: string): string {
  * the visible label text with the skill's canonical name, so recoloring a
  * LOGIC line as INLAND EMPIRE also renames it.
  */
-export function applySkill(line: string, skillName: string): string {
+function applySkillUnspaced(line: string, skillName: string): string {
   const skill = findSkill(skillName);
   if (!skill) return line;
   const { className: cls, name: canonicalName } = skill;
@@ -145,7 +145,7 @@ function ensureBench(line: string): string {
  * Any de-check span becomes a de-ruling span with its bracket text unchanged
  * (rulings are free text, never Success/Failure).
  */
-export function applyVoice(line: string, voiceName: string): string {
+function applyVoiceUnspaced(line: string, voiceName: string): string {
   const voice = findBenchVoice(voiceName);
   if (!voice) return line;
   const { className: cls, name: canonicalName } = voice;
@@ -174,7 +174,7 @@ export function applyVoice(line: string, voiceName: string): string {
       const head = open[0];
       const rest = out.slice(head.length);
       // Plain uppercase label at the start of the paragraph (e.g. "THE BOY [Standing ...")
-      const label = rest.match(/^[A-Z][A-Z()\- ]*[A-Z)](?=\s*(\[|â€"|&mdash;))/);
+      const label = rest.match(/^[A-Z][A-Z()\- ]*[A-Z)](?=\s*(\[|—|&mdash;))/);
       const body = label ? rest.slice(label[0].length) : ` ${rest}`;
       out = `${head}<span class="de-voice ${cls}">${canonicalName}</span>${body}`;
     }
@@ -184,11 +184,18 @@ export function applyVoice(line: string, voiceName: string): string {
   out = out.replace(/^(\s*)<p class="de-convo"/, `$1<p class="de-bench"`);
   out = ensureBench(out);
 
-  // Rulings are free text: keep whatever is inside the brackets.
+  // Rulings are free text: keep whatever is inside the brackets. A check span
+  // becomes a ruling; a plain [bracket] right after the voice is wrapped too.
   out = out.replace(
     CHECK_SPAN_RE,
     (_m, inner: string) => `<span class="de-ruling">[${inner}]</span>`
   );
+  if (!out.includes('class="de-ruling"')) {
+    out = out.replace(
+      /(<span class="de-voice [^"]*">[^<]*<\/span>\s*)\[([^\]]*)\]/,
+      (_m, before: string, inner: string) => `${before}<span class="de-ruling">[${inner.trim()}]</span>`
+    );
+  }
   return out;
 }
 
@@ -199,7 +206,7 @@ export function applyVoice(line: string, voiceName: string): string {
  * with no tier, or a skill line with no bracket at all, gets the default
  * difficulty.
  */
-export function applyOutcome(line: string, outcome: Outcome): string {
+function applyOutcomeUnspaced(line: string, outcome: Outcome): string {
   const word = outcome === "success" ? "Success" : "Failure";
   const rewriteInner = (inner: string) => {
     const colon = inner.indexOf(":");
@@ -239,7 +246,7 @@ export function applyOutcome(line: string, outcome: Outcome): string {
  * the result after the colon. Lines without a bracket, and the no-roll [—]
  * bracket, are left alone: pick a result first.
  */
-export function applyDifficulty(line: string, difficulty: Difficulty): string {
+function applyDifficultyUnspaced(line: string, difficulty: Difficulty): string {
   const bracket = line.match(BRACKET_RE);
   if (!bracket) return line;
   const inner = bracket[1] ?? "";
@@ -268,3 +275,49 @@ export function clearFormatting(line: string): string {
   );
   return out;
 }
+
+// The label (and its bracket) part of a colored line, then everything after.
+const LABEL_HEAD_RE =
+  /^([\s\S]*?<span class="de-(?:skill|voice)[^"]*">[^<]*<\/span>)((?:\s*(?:<span class="de-(?:check|ruling)[^"]*">[^<]*<\/span>|\[[^\]]*\]))?)([\s\S]*)$/;
+
+/**
+ * Make sure a colored line reads "LABEL [Check] — text", the way the game
+ * writes it: adds the em dash if it's missing, turns a hyphen or en dash
+ * there into one, and leaves a mood tag like "(already crying) —" alone.
+ * Lines with no text after the label (stubs) are left as they are.
+ */
+export function ensureEmDash(line: string): string {
+  const match = line.match(LABEL_HEAD_RE);
+  if (!match) return line;
+  const head = match[1] ?? "";
+  const check = match[2] ?? "";
+  const rest = match[3] ?? "";
+  const close = rest.match(/<\/p>\s*$/)?.[0] ?? "";
+  const body = rest.slice(0, rest.length - close.length).replace(/^\s+/, "");
+  if (body === "" || body.startsWith("—")) return line;
+
+  const mood = body.match(/^\([^)]*\)/)?.[0] ?? "";
+  const afterMood = body.slice(mood.length).replace(/^\s+/, "");
+  if (mood && (afterMood === "" || afterMood.startsWith("—"))) return line;
+
+  const text = afterMood.replace(/^[-–]\s+/, "");
+  const moodPart = mood ? ` ${mood}` : "";
+  return `${head}${check}${moodPart} — ${text}${close}`;
+}
+
+/** Only touch the dash when the edit actually changed the line. */
+function withEmDash<A extends unknown[]>(edit: (line: string, ...args: A) => string) {
+  return (line: string, ...args: A): string => {
+    const out = edit(line, ...args);
+    return out === line ? line : ensureEmDash(out);
+  };
+}
+
+/** Set the line's skill (adds the em dash if the line lacks one). */
+export const applySkill = withEmDash(applySkillUnspaced);
+/** Set the line's bench voice (adds the em dash if the line lacks one). */
+export const applyVoice = withEmDash(applyVoiceUnspaced);
+/** Set Success/Failure (adds the em dash if the line lacks one). */
+export const applyOutcome = withEmDash(applyOutcomeUnspaced);
+/** Set the difficulty tier (adds the em dash if the line lacks one). */
+export const applyDifficulty = withEmDash(applyDifficultyUnspaced);

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 const SEEN_KEY = "de-formatter:hintsSeen";
 
@@ -26,7 +26,12 @@ interface HintSpec {
   target: string;
   /** Fallback selector if the first one isn't on screen. */
   fallback?: string;
+  /** Plain wording; also identifies the note. */
   text: string;
+  /** Rich version to show instead of `text`, if any. */
+  content?: ReactNode;
+  /** Long note: allow a wider label so it wraps less. */
+  wide?: boolean;
   /**
    * Point inside the target the arrow lands on, as fractions of its width and
    * height. Defaults to just under its bottom-centre.
@@ -78,6 +83,14 @@ const HINTS: readonly HintSpec[] = [
     bend: 1,
   },
   {
+    target: ".formatter-saved",
+    text: "Saved to local storage. Remember to back up your work somewhere else often",
+    dx: -10,
+    dy: 105,
+    align: "right",
+    bend: 1,
+  },
+  {
     target: "[data-hint-demo]",
     fallback: ".preview-pane .de-skill",
     text: "Click any line to pick its skill, result & difficulty",
@@ -123,6 +136,22 @@ const HINTS: readonly HintSpec[] = [
     side: true,
   },
   {
+    target: ".app-footer .footer-kofi",
+    text: "Consider supporting my caffeine addiction so I can write more smut fic",
+    content: (
+      <>
+        Consider supporting my caffeine addiction so I can write more <s>smut</s> fic
+      </>
+    ),
+    fx: 0,
+    fy: 0,
+    dx: -30,
+    dy: -40,
+    align: "right",
+    bend: 1,
+    wide: true,
+  },
+  {
     target: ".editor-scroll",
     text: "Your HTML. Edit it here and the preview follows",
     fx: 0.55,
@@ -136,6 +165,8 @@ const HINTS: readonly HintSpec[] = [
 
 interface PlacedHint {
   text: string;
+  content?: ReactNode;
+  wide?: boolean;
   /** Note points into the demo menu (never hidden by it). */
   inMenu: boolean;
   align: Align;
@@ -180,8 +211,9 @@ function findTarget(spec: HintSpec): DOMRect | null {
     const element = document.querySelector(selector);
     const rect = element?.getBoundingClientRect();
     if (element && rect && rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
-      // Toolbar buttons and the demo menu stay bright above the dimmed page.
-      if (element.closest(".formatter-toolbar")) element.classList.add(RAISED_CLASS);
+      // Toolbar buttons, the Ko-fi link and the demo menu stay bright above
+      // the dimmed page.
+      if (element.closest(".formatter-toolbar, .app-footer")) element.classList.add(RAISED_CLASS);
       element.closest(".block-menu")?.classList.add(RAISED_CLASS);
       return rect;
     }
@@ -260,7 +292,12 @@ function placeHints(): PlacedHint[] {
     if (!rect) return [];
     const toX = rect.left + rect.width * (spec.fx ?? 0.5);
     const toY = spec.fy === undefined ? rect.bottom + 6 : rect.top + rect.height * spec.fy;
-    const labelX = Math.max(12, Math.min(window.innerWidth - 12, toX + spec.dx));
+    // Keep the whole label on screen, not just its anchor point.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const labelWidth = (spec.wide ? 19 : 13) * rem;
+    const minX = spec.align === "right" ? 12 + labelWidth : 12;
+    const maxX = window.innerWidth - 12 - (spec.align === "left" ? labelWidth : 0);
+    const labelX = Math.max(minX, Math.min(maxX, toX + spec.dx));
     const labelY = Math.min(window.innerHeight - 60, toY + spec.dy);
     const above = spec.dy < 0 && !spec.side;
     const shiftX = spec.align === "right" ? "-100%" : spec.align === "center" ? "-50%" : "0";
@@ -272,6 +309,8 @@ function placeHints(): PlacedHint[] {
     return [
       {
         text: spec.text,
+        content: spec.content,
+        wide: spec.wide,
         inMenu: spec.target.startsWith(".block-menu"),
         align: spec.align,
         shift: `translate(${shiftX}, ${shiftY})`,
@@ -328,10 +367,14 @@ export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
       openDemoMenu();
       measureTimer = window.setTimeout(update, 120);
     }, 80);
+    // A freshly loaded document gets its "Saved …" time after the autosave
+    // delay, so measure once more after that.
+    const lateTimer = window.setTimeout(update, 600);
     window.addEventListener("resize", update);
     return () => {
       window.clearTimeout(openTimer);
       window.clearTimeout(measureTimer);
+      window.clearTimeout(lateTimer);
       window.removeEventListener("resize", update);
       clearRaised();
       forgetDemoLine();
@@ -361,10 +404,10 @@ export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
           key={hint.text}
           data-note={hint.text}
           hidden={covered.has(hint.text)}
-          className={`hints-label hints-label-${hint.align}`}
+          className={`hints-label hints-label-${hint.align}${hint.wide ? " hints-label-wide" : ""}`}
           style={{ left: hint.labelX, top: hint.labelY, transform: hint.shift }}
         >
-          {hint.text}
+          {hint.content ?? hint.text}
         </p>
       ))}
       <button className="hints-close" onClick={onClose} autoFocus>

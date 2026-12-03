@@ -165,10 +165,14 @@ export function transformDocument(html: string): string {
 /**
  * Re-run the line parser over HTML that's already been through
  * transformDocument (e.g. after hand edits). Colored lines pass through
- * unchanged; newly well-formed check lines get colored.
+ * unchanged; newly well-formed check lines get colored. Lines in `keepAsIs`
+ * (trimmed text the writer un-formatted or marked "not a check") are skipped.
  */
-export function recolorDocument(html: string): string {
-  return decodeTypographicEntities(html).split("\n").map(transformLine).join("\n");
+export function recolorDocument(html: string, keepAsIs: ReadonlySet<string> = new Set()): string {
+  return decodeTypographicEntities(html)
+    .split("\n")
+    .map((line) => (keepAsIs.has(line.trim()) ? line : transformLine(line)))
+    .join("\n");
 }
 
 // A skill or bench name typed without bold, straight before its [bracket] or
@@ -248,6 +252,9 @@ export function diagnoseLine(line: string): string | null {
   const labelIssue = diagnoseColoredLabel(line);
   if (labelIssue !== null) return labelIssue;
 
+  const colorIssue = diagnoseCheckColor(line);
+  if (colorIssue !== null) return colorIssue;
+
   if (PLAIN_BRACKET.test(line) && !/\[—\]/.test(line)) {
     return bracketMessage(line.match(/<\/span>\s*\[([^\]]*)\]/)?.[1] ?? "");
   }
@@ -313,6 +320,25 @@ function diagnoseColoredLabel(line: string): string | null {
 
   const coloredAs = SKILLS.find((skill) => skill.className === cls)?.name ?? cls;
   return `The label says ${label} but it's colored as ${coloredAs}. Pick the skill below to fix it.`;
+}
+
+const COLORED_CHECK = /<span class="de-check (success|failure)">\[([^\]]*)\]<\/span>/;
+
+/**
+ * The color comes from the class, so a bracket edited from Success to Failure
+ * (or recolored by hand) can end up green-but-says-Failure. Only flag it when
+ * the bracket clearly says the opposite; free-form wording is left alone.
+ */
+function diagnoseCheckColor(line: string): string | null {
+  const match = line.match(COLORED_CHECK);
+  if (!match) return null;
+  const coloredAs = match[1];
+  const inner = (match[2] ?? "").trim();
+  const says = checkClass(inner);
+  if (says === null || says === coloredAs) return null;
+  return says === "failure"
+    ? `[${inner}] is colored green like a Success. Pick Failure below to color it red.`
+    : `[${inner}] is colored red like a Failure. Pick Success below to color it green.`;
 }
 
 function bracketMessage(bracket: string): string {

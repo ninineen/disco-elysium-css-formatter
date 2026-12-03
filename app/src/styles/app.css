@@ -1057,8 +1057,14 @@ button.inline-link {
 }
 
 .formatter-toolbar .hint-target,
-.app-header .hint-target {
+.app-header .hint-target,
+.app-footer .hint-target {
   position: relative;
+}
+
+/* The Ko-fi link stays clickable during the tips (it opens a new tab). */
+.app-footer .hint-target {
+  pointer-events: auto;
 }
 
 .hints-arrows {
@@ -1082,6 +1088,10 @@ button.inline-link {
   font-size: 1.05rem;
   line-height: 1.35;
   color: var(--hint-ink);
+}
+
+.hints-label-wide {
+  max-width: 19rem;
 }
 
 .hints-label-center {
@@ -1263,4 +1273,8 @@ button.inline-link {
   width: 0.7em;
   height: 0.35em;
   margin-right: 0.3em;
+}
+
+.guide-warning {
+  margin: 0.75rem 0;
 }

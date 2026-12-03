@@ -51,6 +51,16 @@ went live on GitHub Pages.
 - "Anatomy of a skill check" in the Guide: one check line in its real colors,
   with every piece labelled (name, brackets, difficulty, colon, result, em
   dash) and each space marked.
+- A check coloured green whose bracket says Failure (or red saying Success)
+  is flagged as a line to check. The bracket text is never rewritten.
+- The workspace tips point at the Ko-fi button too.
+- The Guide's plain-text section warns that it might be buggy.
+- Picking a skill, result, difficulty or bench voice from the line menu
+  adds the em dash after the label and bracket if the line is missing it
+  (and turns a hyphen or en dash there into one). Remove formatting leaves
+  the line as it is.
+- The workspace tips also point at the "Saved …" time, with a reminder to
+  back up your work somewhere else.
 - Plain text works: a known skill or bench name in ALL CAPS at the start of a
   line, followed by its bracket or a dash, is bolded and coloured even
   without `<strong>`. `**VOLITION**` counts as bold too.
@@ -63,6 +73,9 @@ went live on GitHub Pages.
 - The AO3 guide link and pane scrollbars were hard to see in dark mode.
 - Picking a skill (or clicking "Did you mean …?") on a line now colours its
   `[Easy: Success]` bracket too, instead of only the name.
+- Picking a bench voice on an uncoloured line now wraps its [ruling] too.
+- A line you used "Remove formatting" or "Not a check" on no longer gets
+  coloured again when you click out of the HTML box.
 - The `[—]` and " — " checks in the parser compared against garbled
   characters (no visible effect, but now correct).
 

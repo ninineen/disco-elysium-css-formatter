@@ -337,7 +337,8 @@ export function useFormatter() {
   function handleEditorBlur() {
     isTyping.current = false;
     if (htmlSource === null) return;
-    const recolored = recolorDocument(htmlSource);
+    // Lines the writer un-formatted or ignored stay plain.
+    const recolored = recolorDocument(htmlSource, ignored);
     if (recolored === htmlSource) {
       setCheckedSource(htmlSource);
       return;
