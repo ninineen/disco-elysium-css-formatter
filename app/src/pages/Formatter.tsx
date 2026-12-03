@@ -33,6 +33,7 @@ export default function Formatter({ onOpenGuide }: FormatterProps) {
         onTrySample={() => void loadSample()}
         sampleState={sampleState}
         canRestore={formatter.discarded !== null}
+          restoreSavedAt={formatter.discardedAt}
         onRestore={formatter.restoreDiscarded}
       />
     );
@@ -41,6 +42,7 @@ export default function Formatter({ onOpenGuide }: FormatterProps) {
   return (
     <>
       <FormatterWorkspace
+        savedAt={formatter.savedAt}
         htmlSource={formatter.htmlSource}
         activeLine={formatter.activeLine}
         copyStatus={formatter.copyStatus}
@@ -52,6 +54,7 @@ export default function Formatter({ onOpenGuide }: FormatterProps) {
         previewRef={formatter.previewRef}
         previewOuterRef={formatter.previewOuterRef}
         onReset={formatter.reset}
+        onCloseMenu={formatter.closeMenu}
         onCopy={formatter.copyHtml}
         onUndo={formatter.undo}
         onDownload={formatter.downloadHtml}

@@ -2,7 +2,7 @@ import { BENCH_VOICES, SKILLS, findSkill, findBenchVoice, type SkillClass } from
 import { decodeTypographicEntities } from "./entities";
 
 /**
- * Given the raw skill label from inside <strong>â€¦</strong>, return the CSS
+ * Given the raw skill label from inside <strong>…</strong>, return the CSS
  * class, or null if the label is not a recognised skill name.
  * Sub-skills like "PERCEPTION (HEARING)" map to "perception".
  */
@@ -19,12 +19,12 @@ const PRIMAL_CLASSES: ReadonlySet<SkillClass> = new Set<SkillClass>([
 
 /**
  * Determine success/failure class from the bracket content.
- * Returns "success" | "failure" | null (for [â€”] or unrecognised).
+ * Returns "success" | "failure" | null (for [—] or unrecognised).
  */
 export function checkClass(bracketInner: string): "success" | "failure" | null {
-  if (bracketInner === "â€”") return null;
+  if (bracketInner === "—") return null;
   if (/:\s*(critical\s+)?success/i.test(bracketInner)) return "success";
-  if (/:\s*failure/i.test(bracketInner)) return "failure";
+  if (/:\s*(critical\s+)?failure/i.test(bracketInner)) return "failure";
   return null;
 }
 
@@ -81,14 +81,16 @@ function tryTransformBenchLine(line: string): string | null {
  * original line unchanged if it doesn't match the exact skill-check pattern.
  *
  * Input pattern (single line):
- *   <p><strong>SKILL NAME</strong> [bracket] optional mood tag â€” body</p>
- *   <p><strong>SKILL NAME</strong> [â€”]</p>   â† stub: no body
+ *   <p><strong>SKILL NAME</strong> [bracket] optional mood tag — body</p>
+ *   <p><strong>SKILL NAME</strong> [—]</p>   â† stub: no body
  *
  * Output:
  *   <p class="de-convo"><span class="de-skill cls">SKILL NAME</span>
- *   <span class="de-check success|failure">[bracket]</span> mood â€” body</p>
+ *   <span class="de-check success|failure">[bracket]</span> mood — body</p>
  */
-export function transformLine(line: string): string {
+export function transformLine(input: string): string {
+  if (input.includes('class="de-skill')) return colorPlainBracket(input);
+  const line = boldBareLabel(input);
   const benchLine = tryTransformBenchLine(line);
   if (benchLine !== null) return benchLine;
 
@@ -133,7 +135,7 @@ export function transformLine(line: string): string {
     checkPart = `[${trimmedBracket}]`;
   }
 
-  const sepIdx = afterBracket.indexOf(" â€” ");
+  const sepIdx = afterBracket.indexOf(" — ");
   let moodPart = "";
   let bodyPart = "";
 
@@ -169,6 +171,38 @@ export function recolorDocument(html: string): string {
   return decodeTypographicEntities(html).split("\n").map(transformLine).join("\n");
 }
 
+// A skill or bench name typed without bold, straight before its [bracket] or
+// dash: "VOLITION [Easy: Success] — …". Sub-skills keep their "(HEARING)".
+const UNBOLDED_LABEL = /^<p>([A-Z][A-Z/' -]*?(?:\s*\([A-Za-z ]+\))?)(\s*(?:\[|—|–))/;
+
+/**
+ * Plain text loses bold, so a known ALL-CAPS name at the start of a line
+ * followed by its bracket or dash is bolded for the writer. Unknown names are
+ * left alone so typos still get flagged.
+ */
+function boldBareLabel(line: string): string {
+  const match = line.match(UNBOLDED_LABEL);
+  if (!match) return line;
+  const name = (match[1] ?? "").trim();
+  if (skillClass(name) === null && findBenchVoice(name) === undefined) return line;
+  return `<p><strong>${name}</strong>${match[2]}${line.slice(match[0].length)}`;
+}
+
+/**
+ * A plain [Tier: Result] bracket right after a skill span gets its color, so
+ * already-colored lines that were fixed by hand (or by picking a skill) end up
+ * fully colored.
+ */
+export function colorPlainBracket(line: string): string {
+  return line.replace(
+    /(<span class="de-skill [^"]*">[^<]*<\/span>\s*)\[([^\]]*)\]/,
+    (whole, before: string, inner: string) => {
+      const cls = checkClass(inner.trim());
+      return cls ? `${before}<span class="de-check ${cls}">[${inner.trim()}]</span>` : whole;
+    }
+  );
+}
+
 const BLOCK_TAG = /<(p|div|h[1-6]|ul|ol|li|blockquote|hr|table|pre)\b/i;
 const ANY_TAG = /<\/?[a-z][^>]*>/i;
 
@@ -185,8 +219,13 @@ export function wrapPlainText(input: string): string {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "")
-    .map((line) => `<p>${escape ? escapeHtml(line) : line}</p>`)
+    .map((line) => `<p>${escape ? markdownBold(escapeHtml(line)) : line}</p>`)
     .join("\n");
+}
+
+/** Drafts from Discord or Markdown editors mark bold as **like this**. */
+function markdownBold(text: string): string {
+  return text.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
 }
 
 function escapeHtml(text: string): string {
@@ -277,9 +316,6 @@ function diagnoseColoredLabel(line: string): string | null {
 }
 
 function bracketMessage(bracket: string): string {
-  if (/critical\s+failure/i.test(bracket)) {
-    return "Critical Failure isn't colored. Pick Failure below to color it red.";
-  }
   return `[${bracket.trim()}] has no result to color. Write it like [Easy: Success] or [Easy: Failure].`;
 }
 

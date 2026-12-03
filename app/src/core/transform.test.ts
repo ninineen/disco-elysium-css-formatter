@@ -139,6 +139,176 @@ describe("wrapPlainText", () => {
   });
 });
 
+describe("Critical results", () => {
+  it("colors a Critical Failure red", () => {
+    const input = "<p><strong>DRAMA</strong> [Formidable: Critical Failure] — O, doomed prince!</p>";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> ' +
+        '<span class="de-check failure">[Formidable: Critical Failure]</span> — O, doomed prince!</p>'
+    );
+  });
+
+  it("colors a Critical Success green", () => {
+    const input = "<p><strong>ELECTROCHEMISTRY</strong> [Trivial: Critical Success] — Easy.</p>";
+
+    const result = transformDocument(input);
+
+    expect(result).toContain('<span class="de-check success">[Trivial: Critical Success]</span>');
+  });
+
+  it("colors a Critical Failure left plain after an already-colored skill", () => {
+    const input =
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Critical Failure] — O.</p>';
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> ' +
+        '<span class="de-check failure">[Formidable: Critical Failure]</span> — O.</p>'
+    );
+    expect(diagnoseLine(result)).toBeNull();
+  });
+
+  it("leaves a bracket with no recognised result plain after a colored skill", () => {
+    const input = '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Botched] — O.</p>';
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(input);
+  });
+});
+
+describe("transformDocument on plain text with no bold", () => {
+  it("colours a skill check whose name was typed without bold", () => {
+    const input = "VOLITION [Easy: Success] — Just say it.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill volition">VOLITION</span> ' +
+        '<span class="de-check success">[Easy: Success]</span> — Just say it.</p>'
+    );
+  });
+
+  it("colours a failed check and leaves the prose line between checks plain", () => {
+    const input = "Kim looks at you.\nHALF-LIGHT [Formidable: Failure] — NO.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      "<p>Kim looks at you.</p>\n" +
+        '<p class="de-convo"><span class="de-skill half-light">HALF-LIGHT</span> ' +
+        '<span class="de-check failure">[Formidable: Failure]</span> — NO.</p>'
+    );
+  });
+
+  it("colours a sub-skill and keeps its parenthetical in the label", () => {
+    const input = "PERCEPTION (HEARING) [Medium: Success] — A cough upstairs.";
+
+    const result = transformDocument(input);
+
+    expect(result).toContain('<span class="de-skill perception">PERCEPTION (HEARING)</span>');
+  });
+
+  it("colours a primal voice that has only a dash after its name", () => {
+    const input = "LIMBIC SYSTEM — Put me back in the boat.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill limbic-system">LIMBIC SYSTEM</span> — Put me back in the boat.</p>'
+    );
+  });
+
+  it("colours a bench voice and its ruling", () => {
+    const input = "THE PARTNER [Entered] — He is owed the reason anyway.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-bench"><span class="de-voice partner">THE PARTNER</span> ' +
+        '<span class="de-ruling">[Entered]</span> — He is owed the reason anyway.</p>'
+    );
+  });
+
+  it("turns **Markdown bold** around a skill name into a coloured check", () => {
+    const input = "**ENCYCLOPEDIA** [Trivial: Success] — Fun fact.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill encyclopedia">ENCYCLOPEDIA</span> ' +
+        '<span class="de-check success">[Trivial: Success]</span> — Fun fact.</p>'
+    );
+  });
+
+  it("turns **Markdown bold** in ordinary prose into <strong>", () => {
+    const input = "It was **not** a good idea.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p>It was <strong>not</strong> a good idea.</p>");
+  });
+
+  it("bolds a known skill typed bare inside existing HTML paragraphs", () => {
+    const input = "<p>RHETORIC [Medium: Success] — Say it.</p>";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe(
+      '<p class="de-convo"><span class="de-skill rhetoric">RHETORIC</span> ' +
+        '<span class="de-check success">[Medium: Success]</span> — Say it.</p>'
+    );
+  });
+
+  it("bolds a known skill with no bracket so it gets flagged for one", () => {
+    const input = "VOLITION — Just say it.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p><strong>VOLITION</strong> — Just say it.</p>");
+    expect(diagnoseLine(result)).toBe(
+      "VOLITION needs a check bracket right after it, like [Easy: Success]."
+    );
+  });
+
+  it("leaves a misspelt name unbolded and flags it with a suggestion", () => {
+    const input = "VOLTION [Easy: Success] — Just say it.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p>VOLTION [Easy: Success] — Just say it.</p>");
+    expect(diagnoseLine(result)).toContain("Did you mean VOLITION?");
+  });
+
+  it("leaves a mixed-case name in prose alone", () => {
+    const input = "Logic [Easy: Success] — prose that happens to start this way.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p>Logic [Easy: Success] — prose that happens to start this way.</p>");
+  });
+
+  it("leaves an ALL-CAPS shout that isn't a skill name alone", () => {
+    const input = "STOP — he yells.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p>STOP — he yells.</p>");
+  });
+
+  it("does not bold a skill name that appears mid-sentence", () => {
+    const input = "He used LOGIC [Easy: Success] — or tried to.";
+
+    const result = transformDocument(input);
+
+    expect(result).toBe("<p>He used LOGIC [Easy: Success] — or tried to.</p>");
+  });
+});
+
 describe("findUnrecognizedLines", () => {
   describe("bold labels left uncoloured", () => {
     it.each([
@@ -243,7 +413,7 @@ describe("findUnrecognizedLines", () => {
   describe("coloured skills with an uncoloured bracket", () => {
     it("flags a bracket whose outcome was not recognised", () => {
       const result = findUnrecognizedLines([
-        '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Critical Failure] — O.</p>',
+        '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Botched] — O.</p>',
       ]);
 
       expect(result).toEqual([0]);
@@ -421,13 +591,6 @@ describe("diagnoseLine", () => {
   });
 
   describe("uncolored outcome brackets", () => {
-    it("points a Critical Failure at the Failure button", () => {
-      const result = diagnoseLine(
-        '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Critical Failure] — O.</p>'
-      );
-
-      expect(result).toBe("Critical Failure isn't colored. Pick Failure below to color it red.");
-    });
 
     it("quotes a bracket missing the colon and shows the expected shape", () => {
       const result = diagnoseLine(

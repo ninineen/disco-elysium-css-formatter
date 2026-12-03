@@ -3,6 +3,7 @@ import { EXAMPLE_INPUT, EXAMPLE_OUTPUT } from "../core/guideExample";
 import { highlightHtml } from "../core/highlightHtml";
 import { transformDocument } from "../core/transform";
 import { FORMATTER_LINKS } from "../features/formatter/copy";
+import type { ReactNode } from "react";
 
 const SKILL_EXAMPLE = "<p><strong>VOLITION</strong> [Easy: Success] — Just say it. It won't kill you.</p>";
 const FAIL_EXAMPLE = "<p><strong>HALF-LIGHT</strong> [Formidable: Failure] — NO. ABORT.</p>";
@@ -15,6 +16,21 @@ export default function Guide() {
       <h2>How to write skill checks</h2>
       <p className="guide-lede">Write each check on its own line, like this:</p>
       <TypedAndShown source={SKILL_EXAMPLE} />
+
+      <section className="guide-section">
+        <h3>Anatomy of a skill check</h3>
+        <CheckAnatomy />
+        <ul className="guide-list">
+          <li>
+            Only the <strong>skill name</strong> and the <strong>brackets</strong> decide the
+            color. The rest is how the game writes it
+          </li>
+          <li>
+            Typing an em dash <code>—</code>: <code>Alt+0151</code> on Windows,{" "}
+            <code>Option+Shift+-</code> on Mac, or copy it from here
+          </li>
+        </ul>
+      </section>
 
       <section className="guide-section">
         <h3>The three rules</h3>
@@ -40,7 +56,7 @@ export default function Guide() {
           </li>
           <li>
             Results that get colored: <code>Success</code>, <code>Critical Success</code>{" "}
-            (green) and <code>Failure</code> (red)
+            (green) and <code>Failure</code>, <code>Critical Failure</code> (red)
           </li>
           <li>Anything else stays plain, which is fine for things like <code>[—]</code></li>
         </ul>
@@ -127,6 +143,24 @@ export default function Guide() {
       </section>
 
       <section className="guide-section">
+        <h3>Pasting plain text</h3>
+        <ul className="guide-list">
+          <li>No HTML? Paste it anyway. Each line becomes its own paragraph</li>
+          <li>
+            Skill names at the <strong>start of a line</strong>, in ALL CAPS and spelled
+            like the game, get bolded for you: <code>VOLITION [Easy: Success] — …</code>
+          </li>
+          <li>
+            <code>**VOLITION**</code> also counts as bold
+          </li>
+          <li>
+            Italics and other formatting don't survive plain text. For a finished chapter,
+            the AO3 HTML route keeps everything
+          </li>
+        </ul>
+      </section>
+
+      <section className="guide-section">
         <h3>Getting it onto AO3</h3>
         <ul className="guide-list">
           <li>
@@ -171,6 +205,66 @@ export default function Guide() {
       </details>
     </div>
   );
+}
+
+/**
+ * One check line, drawn with the workskin's own classes, every piece labelled
+ * with a tick. Spaces show as a small ␣ mark.
+ */
+function CheckAnatomy() {
+  return (
+    <figure
+      className="anatomy"
+      aria-label="VOLITION, space, open bracket, Easy (the difficulty), colon, space, Success (the result), close bracket, space, em dash, space, then what the skill says."
+    >
+      <div id="workskin" aria-hidden="true">
+        <div className="userstuff anatomy-line">
+          <span className="de-skill volition">
+            <Part label="Skill name, in bold" side="below" level={1}>VOLITION</Part>
+          </span>
+          <Space />
+          <span className="de-check success">
+            <Part label="Open bracket" side="above" level={1}>[</Part>
+            <Part label="Difficulty" side="below" level={2}>Easy</Part>
+            <Part label="Colon" side="above" level={2}>:</Part>
+            <Space />
+            <Part label="Result" side="below" level={1}>Success</Part>
+            <Part label="Close bracket" side="above" level={1}>]</Part>
+          </span>
+          <Space />
+          <Part label="Em dash — (not -)" side="below" level={1}>—</Part>
+          <Space />
+          <Part label="What the skill says" side="below" level={2}>Just say it.</Part>
+        </div>
+      </div>
+      <figcaption>
+        <span className="anatomy-cup" aria-hidden="true" /> = one space
+      </figcaption>
+    </figure>
+  );
+}
+
+function Part({
+  label,
+  side,
+  level,
+  children,
+}: {
+  label: string;
+  side: "above" | "below";
+  level: 1 | 2;
+  children: ReactNode;
+}) {
+  return (
+    <span className={`anatomy-part anatomy-${side} anatomy-level-${level}`}>
+      {children}
+      <span className="anatomy-label">{label}</span>
+    </span>
+  );
+}
+
+function Space() {
+  return <span className="anatomy-space"> </span>;
 }
 
 /** What the writer types (as rich text), then how it shows on AO3. */

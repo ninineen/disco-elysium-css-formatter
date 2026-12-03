@@ -92,13 +92,13 @@ export default function UploadBox({ onFile }: UploadBoxProps) {
     >
       <p className="upload-box-title">Drop your chapter HTML here</p>
       <p className="upload-box-subtitle">
-        or click to choose a file, or paste HTML text (Ctrl/Cmd+V)
+        or click to choose a file, or paste HTML or plain text (Ctrl/Cmd+V)
       </p>
       {error ? (
         <p className="upload-box-hint" role="alert">{error}</p>
       ) : (
         <p className="upload-box-hint">
-          The file just needs to contain HTML markup — .html or .txt both work.
+          .html or .txt both work.
         </p>
       )}
       <input

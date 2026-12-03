@@ -29,6 +29,14 @@ const SCROLL_SYNC_RELEASE_DELAY_MS = 150;
 const STORAGE_KEY = "de-formatter:htmlSource";
 // What "Start over" threw away, so it can be brought back from the homepage.
 const DISCARDED_KEY = "de-formatter:discarded";
+// When the work was last changed (ms since epoch), shown as "Saved …".
+const SAVED_AT_KEY = "de-formatter:savedAt";
+const DISCARDED_AT_KEY = "de-formatter:discardedAt";
+
+function readTime(key: string): number | null {
+  const value = Number(readStored(key));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
 // Lines the writer said aren't checks ("Remove formatting" / "Ignore this
 // line"), stored by their exact text so editing a line brings its check back.
 const IGNORED_KEY = "de-formatter:ignoredLines";
@@ -65,7 +73,14 @@ function writeStored(key: string, value: string | null) {
 }
 
 const loadSaved = () => readStored(STORAGE_KEY);
-const saveSource = (value: string | null) => writeStored(STORAGE_KEY, value);
+/** Save the work, stamping the time only when it actually changed. */
+function saveSource(value: string | null): number | null {
+  if (value === loadSaved()) return readTime(SAVED_AT_KEY);
+  const now = value === null ? null : Date.now();
+  writeStored(STORAGE_KEY, value);
+  writeStored(SAVED_AT_KEY, now === null ? null : String(now));
+  return now;
+}
 
 type Pane = "source" | "preview";
 type LineUpdate = (line: string) => string;
@@ -77,6 +92,8 @@ export function useFormatter() {
   const [editorScrollNonce, setEditorScrollNonce] = useState(0);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [discarded, setDiscarded] = useState<string | null>(() => readStored(DISCARDED_KEY));
+  const [savedAt, setSavedAt] = useState<number | null>(() => readTime(SAVED_AT_KEY));
+  const [discardedAt, setDiscardedAt] = useState<number | null>(() => readTime(DISCARDED_AT_KEY));
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [ignored, setIgnored] = useState<Set<string>>(loadIgnored);
   const copyStatusTimeout = useRef<number | undefined>(undefined);
@@ -135,7 +152,7 @@ export function useFormatter() {
   }, [activeLine, lines]);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => saveSource(htmlSource), SAVE_DELAY_MS);
+    const timeout = window.setTimeout(() => setSavedAt(saveSource(htmlSource)), SAVE_DELAY_MS);
     // Flush immediately if the tab closes before the debounce fires.
     const flush = () => saveSource(htmlSource);
     window.addEventListener("pagehide", flush);
@@ -211,14 +228,19 @@ export function useFormatter() {
     setActiveLine(null);
     setMenu(null);
     setDiscarded(null);
+    setDiscardedAt(null);
     writeStored(DISCARDED_KEY, null);
+    writeStored(DISCARDED_AT_KEY, null);
     updateIgnored(new Set());
   }
 
   function reset() {
     if (htmlSource !== null && htmlSource.trim() !== "") {
+      const editedAt = savedAt ?? Date.now();
       setDiscarded(htmlSource);
+      setDiscardedAt(editedAt);
       writeStored(DISCARDED_KEY, htmlSource);
+      writeStored(DISCARDED_AT_KEY, String(editedAt));
     }
     setHtmlSource(null);
     setUndoStack([]);
@@ -229,9 +251,17 @@ export function useFormatter() {
 
   function restoreDiscarded() {
     if (discarded === null) return;
+    // Save it straight away with its original time, so "Saved …" shows when
+    // it was last edited rather than when it was restored.
+    const editedAt = discardedAt ?? Date.now();
+    writeStored(STORAGE_KEY, discarded);
+    writeStored(SAVED_AT_KEY, String(editedAt));
+    setSavedAt(editedAt);
     setHtmlSource(discarded);
     setDiscarded(null);
+    setDiscardedAt(null);
     writeStored(DISCARDED_KEY, null);
+    writeStored(DISCARDED_AT_KEY, null);
   }
 
   /** Jump to the next line that looks like a check but wasn't coloured. */
@@ -392,6 +422,8 @@ export function useFormatter() {
   return {
     htmlSource,
     discarded,
+    discardedAt,
+    savedAt,
     canUndo: undoStack.length > 0,
     unrecognizedCount: unrecognizedLines.length,
     typos,

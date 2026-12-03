@@ -37,6 +37,23 @@ went live on GitHub Pages.
   "You type / Shows up as" examples, a difficulty table, steps for getting
   it onto AO3, and HTML details tucked into a "For HTML folks" section.
 - The Guide notes that Kim's bench isn't canon and links the fic it's from.
+- First time you open the workspace, scribbled tips with arrows point out
+  the toolbar, the HTML box and the clickable preview. Click anywhere to
+  close; the `?` button at the end of the toolbar shows them again.
+- `Critical Failure` is coloured red, like `Critical Success` is green.
+- The sample now has a misspelt skill (`HALF-LIHGT`) to show what a line to
+  check looks like.
+- Try a sample, dropping, choosing or pasting a file all ask first if they
+  would replace work you could still restore.
+- "Saved today at 9:41 PM" next to the `?` in the workspace, so when you
+  come back you can see when the work was last changed. The Restore button
+  says when the restorable work was last edited too.
+- "Anatomy of a skill check" in the Guide: one check line in its real colors,
+  with every piece labelled (name, brackets, difficulty, colon, result, em
+  dash) and each space marked.
+- Plain text works: a known skill or bench name in ALL CAPS at the start of a
+  line, followed by its bracket or a dash, is bolded and coloured even
+  without `<strong>`. `**VOLITION**` counts as bold too.
 
 ### Fixed
 - Dropping a Word file showed garbage; it now says to paste the text instead.
@@ -44,6 +61,10 @@ went live on GitHub Pages.
 - Theme toggle was larger than the other header buttons.
 - The upload box was hidden below the fold on shorter screens.
 - The AO3 guide link and pane scrollbars were hard to see in dark mode.
+- Picking a skill (or clicking "Did you mean …?") on a line now colours its
+  `[Easy: Success]` bracket too, instead of only the name.
+- The `[—]` and " — " checks in the parser compared against garbled
+  characters (no visible effect, but now correct).
 
 ## 2026-12-03
 
