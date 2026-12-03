@@ -61,14 +61,14 @@ describe("applySkill", () => {
       "VOLITION"
     );
     expect(out).toBe(
-      '<p class="de-convo"><span class="de-skill volition">VOLITION</span> [Easy: success] — body</p>'
+      '<p class="de-convo"><span class="de-skill volition">VOLITION</span> <span class="de-check success">[Easy: success]</span> — body</p>'
     );
   });
 
   it("wraps a plain uppercase leading label", () => {
     const out = applySkill("<p>HALF-LIGHT [Heroic: failure] — text</p>", "HALF-LIGHT");
     expect(out).toBe(
-      '<p class="de-convo"><span class="de-skill half-light">HALF-LIGHT</span> [Heroic: failure] — text</p>'
+      '<p class="de-convo"><span class="de-skill half-light">HALF-LIGHT</span> <span class="de-check failure">[Heroic: failure]</span> — text</p>'
     );
   });
 
@@ -117,11 +117,38 @@ describe("applyOutcome", () => {
 
   it("keeps an existing difficulty when switching result", () => {
     const line =
-      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Critical Failure] — O.</p>';
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> [Formidable: Success] — O.</p>';
 
     const out = applyOutcome(line, "failure");
 
     expect(out).toContain('<span class="de-check failure">[Formidable: Failure]</span>');
+  });
+
+  it("keeps Critical when re-picking the same result", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> <span class="de-check failure">[Formidable: Critical Failure]</span> — O.</p>';
+
+    const out = applyOutcome(line, "failure");
+
+    expect(out).toContain('<span class="de-check failure">[Formidable: Critical Failure]</span>');
+  });
+
+  it("keeps Critical when flipping the result", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> <span class="de-check failure">[Formidable: Critical Failure]</span> — O.</p>';
+
+    const out = applyOutcome(line, "success");
+
+    expect(out).toContain('<span class="de-check success">[Formidable: Critical Success]</span>');
+  });
+
+  it("does not add Critical to a plain result", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Success]</span> — x</p>';
+
+    const out = applyOutcome(line, "failure");
+
+    expect(out).toContain('<span class="de-check failure">[Easy: Failure]</span>');
   });
 
   it("leaves lines without brackets unchanged", () => {

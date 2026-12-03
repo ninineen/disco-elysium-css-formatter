@@ -51,6 +51,11 @@ describe("checkClass", () => {
     expect(checkClass("Godly: Critical Success")).toBe("success");
   });
 
+  it("returns failure for Critical Failure, any casing", () => {
+    expect(checkClass("Formidable: Critical Failure")).toBe("failure");
+    expect(checkClass("Easy: critical failure")).toBe("failure");
+  });
+
   it("returns failure for standard failure", () => {
     expect(checkClass("Easy: Failure")).toBe("failure");
     expect(checkClass("Impossible: Failure")).toBe("failure");

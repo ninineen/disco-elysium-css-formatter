@@ -1,4 +1,5 @@
 import { findSkill, findBenchVoice, type BenchVoiceClass } from "./skills";
+import { colorPlainBracket } from "./transform";
 
 export type Outcome = "success" | "failure";
 
@@ -91,9 +92,8 @@ export function applySkill(line: string, skillName: string): string {
     const spanContents = span[1] ?? "";
     const trailing = spanContents.match(/\s*$/)?.[0] ?? "";
     return ensureConvo(
-      line.replace(
-        SKILL_SPAN_RE,
-        `<span class="de-skill ${cls}">${canonicalName}${trailing}</span>`
+      colorPlainBracket(
+        line.replace(SKILL_SPAN_RE, `<span class="de-skill ${cls}">${canonicalName}${trailing}</span>`)
       )
     );
   }
@@ -101,9 +101,8 @@ export function applySkill(line: string, skillName: string): string {
   const strong = line.match(/^(\s*<p[^>]*>)<strong>[\s\S]*?<\/strong>/);
   if (strong) {
     return ensureConvo(
-      line.replace(
-        strong[0],
-        `${strong[1]}<span class="de-skill ${cls}">${canonicalName}</span>`
+      colorPlainBracket(
+        line.replace(strong[0], `${strong[1]}<span class="de-skill ${cls}">${canonicalName}</span>`)
       )
     );
   }
@@ -113,10 +112,10 @@ export function applySkill(line: string, skillName: string): string {
   const head = open[0];
   const rest = line.slice(head.length);
   // Plain uppercase label at the start of the paragraph (e.g. "LOGIC [Easy: ...")
-  const label = rest.match(/^[A-Z][A-Z()\- ]*[A-Z)](?=\s*(\[|â€”|&mdash;))/);
+  const label = rest.match(/^[A-Z][A-Z()\- ]*[A-Z)](?=\s*(\[|—|&mdash;))/);
   const body = label ? rest.slice(label[0].length) : ` ${rest}`;
   return ensureConvo(
-    `${head}<span class="de-skill ${cls}">${canonicalName}</span>${body}`
+    colorPlainBracket(`${head}<span class="de-skill ${cls}">${canonicalName}</span>${body}`)
   );
 }
 
@@ -196,14 +195,18 @@ export function applyVoice(line: string, voiceName: string): string {
 /**
  * Set the line's check outcome: updates (or creates) the de-check span AND
  * rewrites the bracket text ([Trivial: Success] -> [Trivial: Failure]),
- * preserving the tier before the colon. A bracket with no tier, or a skill
- * line with no bracket at all, gets the default difficulty.
+ * preserving the tier before the colon and a "Critical" modifier. A bracket
+ * with no tier, or a skill line with no bracket at all, gets the default
+ * difficulty.
  */
 export function applyOutcome(line: string, outcome: Outcome): string {
   const word = outcome === "success" ? "Success" : "Failure";
   const rewriteInner = (inner: string) => {
     const colon = inner.indexOf(":");
-    return colon === -1 ? `${DEFAULT_DIFFICULTY}: ${word}` : `${inner.slice(0, colon)}: ${word}`;
+    const critical = /:\s*critical\b/i.test(inner) ? "Critical " : "";
+    return colon === -1
+      ? `${DEFAULT_DIFFICULTY}: ${word}`
+      : `${inner.slice(0, colon)}: ${critical}${word}`;
   };
 
   if (CHECK_SPAN_RE.test(line)) {
