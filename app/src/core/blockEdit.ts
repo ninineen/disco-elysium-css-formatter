@@ -2,6 +2,28 @@ import { findSkill, findBenchVoice, type BenchVoiceClass } from "./skills";
 
 export type Outcome = "success" | "failure";
 
+/** Check difficulties from the game, easiest first, with their target totals. */
+export const DIFFICULTIES = [
+  { name: "Trivial", target: "6–7" },
+  { name: "Easy", target: "8–9" },
+  { name: "Medium", target: "10–11" },
+  { name: "Challenging", target: "12" },
+  { name: "Formidable", target: "13" },
+  { name: "Legendary", target: "14" },
+  { name: "Heroic", target: "15" },
+  { name: "Godly", target: "16–17" },
+  { name: "Impossible", target: "18–20" },
+] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number]["name"];
+
+/** Used when a result is picked for a line that has no difficulty yet. */
+export const DEFAULT_DIFFICULTY: Difficulty = "Medium";
+
+function findDifficulty(text: string): Difficulty | null {
+  const wanted = text.trim().toLowerCase();
+  return DIFFICULTIES.find((d) => d.name.toLowerCase() === wanted)?.name ?? null;
+}
+
 export interface BlockInfo {
   /** CSS class of the current de-skill span, or null if the line has none. */
   skillCls: string | null;
@@ -9,6 +31,8 @@ export interface BlockInfo {
   outcome: Outcome | null;
   /** Whether the line contains any [bracket] an outcome could attach to. */
   hasBracket: boolean;
+  /** The check's difficulty ("[Easy: Success]" → "Easy"), if it's a known one. */
+  difficulty: Difficulty | null;
   /** CSS class of the current de-voice span (Kim's bench), or null. */
   voiceCls: BenchVoiceClass | null;
   /** Whether the line is a Kim's-bench line (de-bench paragraph or de-voice span). */
@@ -28,7 +52,10 @@ export function parseBlock(line: string): BlockInfo {
   const voiceCls =
     (line.match(/class="de-voice\s+([\w-]+)"/)?.[1] as BenchVoiceClass | undefined) ?? null;
   const isBench = /\bde-bench\b/.test(line) || voiceCls !== null;
-  return { skillCls, outcome, hasBracket: BRACKET_RE.test(line), voiceCls, isBench };
+  const bracketInner = line.match(BRACKET_RE)?.[1] ?? "";
+  const colon = bracketInner.indexOf(":");
+  const difficulty = colon === -1 ? null : findDifficulty(bracketInner.slice(0, colon));
+  return { skillCls, outcome, hasBracket: BRACKET_RE.test(line), difficulty, voiceCls, isBench };
 }
 
 /** Add de-convo to the line's <p> class (no-op for non-<p> lines). */
@@ -169,13 +196,14 @@ export function applyVoice(line: string, voiceName: string): string {
 /**
  * Set the line's check outcome: updates (or creates) the de-check span AND
  * rewrites the bracket text ([Trivial: Success] -> [Trivial: Failure]),
- * preserving the tier before the colon.
+ * preserving the tier before the colon. A bracket with no tier, or a skill
+ * line with no bracket at all, gets the default difficulty.
  */
 export function applyOutcome(line: string, outcome: Outcome): string {
   const word = outcome === "success" ? "Success" : "Failure";
   const rewriteInner = (inner: string) => {
     const colon = inner.indexOf(":");
-    return colon === -1 ? word : `${inner.slice(0, colon)}: ${word}`;
+    return colon === -1 ? `${DEFAULT_DIFFICULTY}: ${word}` : `${inner.slice(0, colon)}: ${word}`;
   };
 
   if (CHECK_SPAN_RE.test(line)) {
@@ -193,7 +221,29 @@ export function applyOutcome(line: string, outcome: Outcome): string {
       `<span class="de-check ${outcome}">[${rewriteInner(bracketContents)}]</span>`
     );
   }
+  // No bracket yet: add one straight after the skill label.
+  if (SKILL_SPAN_RE.test(line)) {
+    return line.replace(
+      SKILL_SPAN_RE,
+      (span) => `${span} <span class="de-check ${outcome}">[${DEFAULT_DIFFICULTY}: ${word}]</span>`
+    );
+  }
   return line;
+}
+
+/**
+ * Set the check's difficulty ([Easy: Success] -> [Heroic: Success]), keeping
+ * the result after the colon. Lines without a bracket, and the no-roll [—]
+ * bracket, are left alone: pick a result first.
+ */
+export function applyDifficulty(line: string, difficulty: Difficulty): string {
+  const bracket = line.match(BRACKET_RE);
+  if (!bracket) return line;
+  const inner = bracket[1] ?? "";
+  const colon = inner.indexOf(":");
+  const result = (colon === -1 ? inner : inner.slice(colon + 1)).trim();
+  if (result === "" || result === "—") return line;
+  return line.replace(bracket[0], `[${difficulty}: ${result}]`);
 }
 
 /** Unwrap de-skill/de-check/de-voice/de-ruling spans and drop the de-convo/de-bench class. */

@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { getTopVisibleFraction, scrollElementIntoFraction } from "../core/paneSync";
-import { highlightLine } from "../core/highlightHtml";
+import { highlightLine, markTypo } from "../core/highlightHtml";
 
 export interface HtmlEditorProps {
   value: string;
@@ -20,6 +20,10 @@ export interface HtmlEditorProps {
   onCaretLine?: (line: number) => void;
   /** Fired on any scroll of the editor's own scroll container. */
   onScroll?: () => void;
+  /** Fired when the textarea loses focus. */
+  onBlur?: () => void;
+  /** Line index → misspelt label to underline on that line. */
+  typos?: ReadonlyMap<number, string>;
 }
 
 export interface HtmlEditorHandle {
@@ -45,7 +49,7 @@ export interface HtmlEditorHandle {
  * there's nothing for the browser to get out of sync with.
  */
 function HtmlEditor(
-  { value, onChange, activeLine, scrollNonce, onCaretLine, onScroll }: HtmlEditorProps,
+  { value, onChange, activeLine, scrollNonce, onCaretLine, onScroll, onBlur, typos }: HtmlEditorProps,
   ref: React.Ref<HtmlEditorHandle>
 ) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -54,7 +58,15 @@ function HtmlEditor(
   const [focused, setFocused] = useState(false);
 
   const lines = useMemo(() => value.split("\n"), [value]);
-  const highlighted = useMemo(() => lines.map(highlightLine), [lines]);
+  const highlighted = useMemo(
+    () =>
+      lines.map((line, i) => {
+        const html = highlightLine(line);
+        const typo = typos?.get(i);
+        return typo ? markTypo(html, typo) : html;
+      }),
+    [lines, typos]
+  );
 
   useEffect(() => {
     if (activeLine === null) return;
@@ -119,7 +131,10 @@ function HtmlEditor(
           onSelect={(e) => reportCaret(e.currentTarget)}
           onDragStart={(e) => e.preventDefault()}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
         />
       </div>
     </div>

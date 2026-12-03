@@ -1,4 +1,17 @@
-import { useEffect, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
+import { FORMATTER_COPY } from "../features/formatter/copy";
+
+// .docx/.odt are zip files ("PK\x03\x04"); NUL bytes mean some other binary.
+function looksBinary(text: string): boolean {
+  return text.startsWith("PK\u0003\u0004") || text.slice(0, 4096).includes("\u0000");
+}
 
 export interface UploadBoxProps {
   onFile: (text: string) => void;
@@ -7,11 +20,32 @@ export interface UploadBoxProps {
 export default function UploadBox({ onFile }: UploadBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function readFile(file: File) {
     const reader = new FileReader();
-    reader.onload = (e) => onFile(String(e.target?.result ?? ""));
+    reader.onload = (e) => {
+      const text = String(e.target?.result ?? "");
+      if (looksBinary(text)) {
+        setError(FORMATTER_COPY.intro.binaryFile);
+        return;
+      }
+      setError(null);
+      onFile(text);
+    };
     reader.readAsText(file);
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    inputRef.current?.click();
+  }
+
+  function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+    // Moving over a child fires dragleave on the box; ignore those.
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+    setIsDragging(false);
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
@@ -51,7 +85,8 @@ export default function UploadBox({ onFile }: UploadBoxProps) {
         e.preventDefault();
         setIsDragging(true);
       }}
-      onDragLeave={() => setIsDragging(false)}
+      onDragLeave={handleDragLeave}
+      onKeyDown={handleKeyDown}
       onDrop={handleDrop}
       onPaste={handlePaste}
     >
@@ -59,9 +94,13 @@ export default function UploadBox({ onFile }: UploadBoxProps) {
       <p className="upload-box-subtitle">
         or click to choose a file, or paste HTML text (Ctrl/Cmd+V)
       </p>
-      <p className="upload-box-hint">
-        The file just needs to contain HTML markup — .html or .txt both work.
-      </p>
+      {error ? (
+        <p className="upload-box-hint" role="alert">{error}</p>
+      ) : (
+        <p className="upload-box-hint">
+          The file just needs to contain HTML markup — .html or .txt both work.
+        </p>
+      )}
       <input
         ref={inputRef}
         type="file"

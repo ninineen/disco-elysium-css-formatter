@@ -3,6 +3,10 @@
     title: "Color your Disco Elysium-style skill checks for AO3",
     description: "Drop in your chapter's HTML and skill checks get auto-colored to match the workskin.",
     trySample: "Try a sample",
+    loadingSample: "Loading sample…",
+    sampleFailed: "Couldn't load the sample. Check your connection and try again.",
+    restore: "↩ Restore previous work",
+    binaryFile: "That looks like a Word or other binary file. Paste the text instead, or save it as HTML first.",
     guideLink: "New to the workskin? Read the CSS guide on AO3 ↗",
     rulesLink: "See this tool's formatting rules →",
     inputLabel: "Your HTML",
@@ -18,6 +22,12 @@
     copy: "Copy AO3 HTML",
     copied: "Copied!",
     copyFailed: "Copy failed — select text manually",
+    copyShortcut: "Ctrl/Cmd+Shift+C",
+    undo: "Undo",
+    undoShortcut: "Undo last menu change (Ctrl/Cmd+Z)",
+    download: "Download .html",
+    linesToCheck: (count: number) => `${count} ${count === 1 ? "line" : "lines"} to check →`,
+    linesToCheckTitle: "Lines that look like skill checks but weren't colored. Click to jump to the next one.",
   },
   panes: {
     source: "HTML source (Scroll here)",
@@ -38,4 +48,5 @@
 
 export const FORMATTER_LINKS = {
   workskinGuide: "https://archiveofourown.org/works/86984576/chapters/230306496",
+  kimsBenchFic: "https://archiveofourown.org/works/84782906/chapters/223752386",
 } as const;
