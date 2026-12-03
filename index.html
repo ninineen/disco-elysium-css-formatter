@@ -3,11 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem("de-formatter:theme"); } catch (e) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <title>Disco Elysium CSS Formatter</title>
   <link rel="stylesheet" href="./vendor/ao3-screen.css">
   <link rel="stylesheet" href="./vendor/deworkskin.css">
-  <script type="module" crossorigin src="./assets/index-Bvt1Du6v.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-C8TQFVoS.css">
+  <script type="module" crossorigin src="./assets/index-CEHcqpaJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B-2Y4aJr.css">
 </head>
 <body>
   <div id="root"></div>
