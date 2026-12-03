@@ -26,6 +26,7 @@ export default function Guide() {
         <li>The skill name must be wrapped in <code>&lt;strong&gt;</code> and spelled exactly (e.g. <code>VOLITION</code>, <code>INLAND EMPIRE</code>, <code>HALF-LIGHT</code>).</li>
         <li>The bracket must immediately follow the skill name, and contain <code>Success</code>, <code>Critical Success</code>, or <code>Failure</code> to be colored — otherwise it's left as plain <code>[—]</code> text.</li>
         <li>The whole skill check must be on a single line, as one paragraph.</li>
+        <li><code>ANCIENT REPTILIAN BRAIN</code> and <code>LIMBIC SYSTEM</code> don't roll checks, so they're also recognized with no bracket at all: <code>{"<p><strong>LIMBIC SYSTEM</strong> — body text</p>"}</code>.</li>
       </ul>
 
       <h3>Kim's bench</h3>

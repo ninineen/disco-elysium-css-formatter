@@ -11,7 +11,7 @@
     privacyNote: "Runs entirely in your browser nothing is uploaded",
     validationNote: "Make sure your HTML is well-formed first (every tag closed)",
     desktopNote: "Works best on desktop",
-    saveWorkNote: "Refreshing or navigating away loses your work! Save your HTML elsewhere often",
+    saveWorkNote: "Your work autosaves in this browser only. Clearing site data or \"Start over\" erases it, so keep a copy elsewhere",
   },
   toolbar: {
     startOver: "← Start over",

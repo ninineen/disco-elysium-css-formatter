@@ -2,6 +2,7 @@ import { useState } from "react";
 import Formatter from "./pages/Formatter";
 import Guide from "./pages/Guide";
 import Footer from "./components/Footer";
+import ThemeToggle from "./components/ThemeToggle";
 
 type Page = "formatter" | "guide";
 
@@ -25,6 +26,7 @@ export default function App() {
           >
             Guide
           </button>
+          <ThemeToggle />
         </nav>
       </header>
       <main className="app-main">
