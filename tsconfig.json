@@ -7,5 +7,10 @@
     "outDir": "dist",
     "types": ["jest", "node"]
   },
-  "include": ["*.ts", "**/*.ts"]
+  "include": ["*.ts", "**/*.ts"],
+  "ts-node": {
+    "moduleTypes": {
+      "app/src/**/*": "cjs"
+    }
+  }
 }

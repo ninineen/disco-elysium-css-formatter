@@ -38,6 +38,17 @@ export default function Footer() {
         >
           🐛{footer.reportABug}
         </a>
+        <a
+          className="footer-version"
+          href={footer.changelogUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={footer.changelogTitle}
+        >
+          <span className="footer-version-number">v{__APP_VERSION__}</span>
+          <span aria-hidden="true">·</span>
+          {footer.whatsNew}
+        </a>
       </div>
     </footer>
   );
