@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { HtmlEditorHandle } from "../../components/HtmlEditor";
 import {
+  applyDifficulty,
   applyOutcome,
   applySkill,
   applyVoice,
   clearFormatting,
   parseBlock,
+  type Difficulty,
   type Outcome,
 } from "../../core/blockEdit";
 import {
@@ -13,7 +15,7 @@ import {
   nearestBlockIndex,
   scrollElementIntoFraction,
 } from "../../core/paneSync";
-import { transformDocument } from "../../core/transform";
+import { diagnoseLine, misspeltLabel, recolorDocument, transformDocument } from "../../core/transform";
 import { copyText } from "./copyText";
 
 interface MenuPosition {
@@ -22,27 +24,48 @@ interface MenuPosition {
 }
 type CopyStatus = "idle" | "success" | "error";
 
-const MENU_DIMENSIONS = { width: 240, height: 420 } as const;
+const MENU_DIMENSIONS = { width: 240, height: 470 } as const;
 const SCROLL_SYNC_RELEASE_DELAY_MS = 150;
 const STORAGE_KEY = "de-formatter:htmlSource";
-const SAVE_DELAY_MS = 300;
+// What "Start over" threw away, so it can be brought back from the homepage.
+const DISCARDED_KEY = "de-formatter:discarded";
+// Lines the writer said aren't checks ("Remove formatting" / "Ignore this
+// line"), stored by their exact text so editing a line brings its check back.
+const IGNORED_KEY = "de-formatter:ignoredLines";
 
-function loadSaved(): string | null {
+function loadIgnored(): Set<string> {
   try {
-    return window.localStorage.getItem(STORAGE_KEY);
+    const parsed: unknown = JSON.parse(readStored(IGNORED_KEY) ?? "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+const SAVE_DELAY_MS = 300;
+const UNDO_LIMIT = 50;
+// Checking a whole chapter takes well under a millisecond; the pause is only
+// so the red bars don't flicker on and off mid-word while typing.
+const TYPING_CHECK_DELAY_MS = 400;
+
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function saveSource(value: string | null) {
+function writeStored(key: string, value: string | null) {
   try {
-    if (value === null) window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, value);
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
   } catch {
     // Storage full or unavailable (e.g. private mode) — nothing to do.
   }
 }
+
+const loadSaved = () => readStored(STORAGE_KEY);
+const saveSource = (value: string | null) => writeStored(STORAGE_KEY, value);
 
 type Pane = "source" | "preview";
 type LineUpdate = (line: string) => string;
@@ -53,6 +76,9 @@ export function useFormatter() {
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [editorScrollNonce, setEditorScrollNonce] = useState(0);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const [discarded, setDiscarded] = useState<string | null>(() => readStored(DISCARDED_KEY));
+  const [undoStack, setUndoStack] = useState<string[]>([]);
+  const [ignored, setIgnored] = useState<Set<string>>(loadIgnored);
   const copyStatusTimeout = useRef<number | undefined>(undefined);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewOuterRef = useRef<HTMLDivElement>(null);
@@ -62,6 +88,46 @@ export function useFormatter() {
 
   const lines = useMemo(() => (htmlSource ?? "").split("\n"), [htmlSource]);
   const blockLines = useMemo(() => findBlockLines(lines), [lines]);
+  // While typing, checks run on a short delay; everything else is immediate.
+  const [checkedSource, setCheckedSource] = useState(htmlSource);
+  const isTyping = useRef(false);
+  useEffect(() => {
+    if (!isTyping.current) {
+      setCheckedSource(htmlSource);
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      isTyping.current = false;
+      setCheckedSource(htmlSource);
+    }, TYPING_CHECK_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [htmlSource]);
+  const checkedLines = useMemo(() => (checkedSource ?? "").split("\n"), [checkedSource]);
+
+  // Line index → plain-words reason it looks like a check that wasn't colored.
+  const issues = useMemo(() => {
+    const found = new Map<number, string>();
+    checkedLines.forEach((line, index) => {
+      if (ignored.has(line.trim())) return;
+      const issue = diagnoseLine(line);
+      if (issue !== null) found.set(index, issue);
+    });
+    return found;
+  }, [checkedLines, ignored]);
+  // Mid-typing, a stale check can only be trusted if no lines were added or
+  // removed since; otherwise its indexes would mark the wrong paragraphs.
+  const markersInSync = checkedLines.length === lines.length;
+  const unrecognizedLines = useMemo(() => [...issues.keys()], [issues]);
+  // Misspelt labels on flagged lines, for the editor's squiggly underline.
+  const typos = useMemo(() => {
+    const found = new Map<number, string>();
+    if (!markersInSync) return found;
+    for (const index of issues.keys()) {
+      const label = misspeltLabel(checkedLines[index] ?? "");
+      if (label) found.set(index, label);
+    }
+    return found;
+  }, [issues, checkedLines, markersInSync]);
   const menuInfo = useMemo(() => {
     if (activeLine === null) return null;
     const line = lines[activeLine];
@@ -85,21 +151,117 @@ export function useFormatter() {
 
     preview.innerHTML = htmlSource;
     Array.from(preview.children).forEach((child, index) => {
-      child.classList.toggle("active-block", blockLines[index] === activeLine);
+      const line = blockLines[index];
+      child.classList.toggle("active-block", line === activeLine);
+      // Preview-only markers; they never reach the copied HTML.
+      const issue = line === undefined || !markersInSync ? undefined : issues.get(line);
+      child.classList.toggle("needs-check", issue !== undefined);
+      if (issue === undefined) child.removeAttribute("title");
+      else child.setAttribute("title", issue);
     });
-  }, [activeLine, blockLines, htmlSource]);
+  }, [activeLine, blockLines, htmlSource, issues, markersInSync]);
 
-  function loadFile(text: string) {
-    setHtmlSource(transformDocument(text));
-    setActiveLine(null);
+  // Keyboard shortcuts while the workspace is open: Ctrl/Cmd+Z undoes menu
+  // edits (the textarea keeps its own undo while focused), Ctrl/Cmd+Shift+C
+  // copies the AO3 HTML.
+  const shortcuts = useRef({ undo: () => {}, copy: () => {} });
+  useEffect(() => {
+    if (htmlSource === null) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
+      if (key === "z" && !event.shiftKey && !inField) {
+        event.preventDefault();
+        shortcuts.current.undo();
+      } else if (key === "c" && event.shiftKey) {
+        event.preventDefault();
+        shortcuts.current.copy();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [htmlSource === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function updateIgnored(next: Set<string>) {
+    setIgnored(next);
+    writeStored(IGNORED_KEY, next.size === 0 ? null : JSON.stringify([...next]));
+  }
+
+  function ignoreLine(line: string) {
+    updateIgnored(new Set(ignored).add(line.trim()));
+  }
+
+  function pushUndo() {
+    if (htmlSource === null) return;
+    setUndoStack((stack) => [...stack.slice(-(UNDO_LIMIT - 1)), htmlSource]);
+  }
+
+  function undo() {
+    const previous = undoStack[undoStack.length - 1];
+    if (previous === undefined) return;
+    setUndoStack((stack) => stack.slice(0, -1));
+    setHtmlSource(previous);
     setMenu(null);
   }
 
+  function loadFile(text: string) {
+    setHtmlSource(transformDocument(text));
+    setUndoStack([]);
+    setActiveLine(null);
+    setMenu(null);
+    setDiscarded(null);
+    writeStored(DISCARDED_KEY, null);
+    updateIgnored(new Set());
+  }
+
   function reset() {
+    if (htmlSource !== null && htmlSource.trim() !== "") {
+      setDiscarded(htmlSource);
+      writeStored(DISCARDED_KEY, htmlSource);
+    }
     setHtmlSource(null);
+    setUndoStack([]);
     setActiveLine(null);
     setMenu(null);
     setCopyStatus("idle");
+  }
+
+  function restoreDiscarded() {
+    if (discarded === null) return;
+    setHtmlSource(discarded);
+    setDiscarded(null);
+    writeStored(DISCARDED_KEY, null);
+  }
+
+  /** Jump to the next line that looks like a check but wasn't coloured. */
+  function jumpToNextUnrecognized() {
+    if (unrecognizedLines.length === 0) return;
+    const next =
+      unrecognizedLines.find((line) => activeLine === null || line > activeLine) ?? unrecognizedLines[0];
+    if (next === undefined) return;
+    setActiveLine(next);
+    setEditorScrollNonce((nonce) => nonce + 1);
+    const block = previewRef.current?.children[blockLines.indexOf(next)];
+    if (!block) {
+      setMenu(null);
+      return;
+    }
+    // Hold off the editor→preview scroll sync so the menu stays by its line.
+    markDrivingPane("preview");
+    block.scrollIntoView({ block: "center" });
+    const rect = block.getBoundingClientRect();
+    setMenu(getMenuPosition(rect.left + 24, rect.bottom));
+  }
+
+  function downloadHtml() {
+    if (htmlSource === null) return;
+    const url = URL.createObjectURL(new Blob([htmlSource], { type: "text/html" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "chapter-formatted.html";
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   function handlePreviewClick(event: MouseEvent<HTMLDivElement>) {
@@ -132,10 +294,26 @@ export function useFormatter() {
   }
 
   function handleEditorChange(value: string) {
+    isTyping.current = true;
+    // Typing has its own native undo; an older menu snapshot would wipe it.
+    setUndoStack([]);
     setHtmlSource(value);
     setMenu(null);
     const lineCount = value.split("\n").length;
     setActiveLine((line) => (line !== null && line >= lineCount ? null : line));
+  }
+
+  /** Leaving the HTML box: color any checks that were typed or fixed by hand. */
+  function handleEditorBlur() {
+    isTyping.current = false;
+    if (htmlSource === null) return;
+    const recolored = recolorDocument(htmlSource);
+    if (recolored === htmlSource) {
+      setCheckedSource(htmlSource);
+      return;
+    }
+    pushUndo();
+    setHtmlSource(recolored);
   }
 
   function handleEditorScroll() {
@@ -192,7 +370,9 @@ export function useFormatter() {
 
     const nextLines = [...lines];
     nextLines[activeLine] = update(currentLine);
-    setHtmlSource(nextLines.join("\n"));
+    const next = nextLines.join("\n");
+    if (next !== htmlSource) pushUndo();
+    setHtmlSource(next);
     setMenu(null);
   }
 
@@ -207,8 +387,15 @@ export function useFormatter() {
     }, 2500);
   }
 
+  shortcuts.current = { undo, copy: () => void copyHtml() };
+
   return {
     htmlSource,
+    discarded,
+    canUndo: undoStack.length > 0,
+    unrecognizedCount: unrecognizedLines.length,
+    typos,
+    menuIssue: activeLine === null ? null : issues.get(activeLine) ?? null,
     activeLine,
     menu,
     menuInfo,
@@ -219,15 +406,33 @@ export function useFormatter() {
     previewOuterRef,
     loadFile,
     reset,
+    restoreDiscarded,
+    undo,
+    downloadHtml,
+    jumpToNextUnrecognized,
     copyHtml,
     closeMenu: () => setMenu(null),
-    clearActiveLine: () => updateActiveLine(clearFormatting),
+    // Removing formatting says "this isn't a check", so stop flagging it too.
+    clearActiveLine: () =>
+      updateActiveLine((line) => {
+        const cleared = clearFormatting(line);
+        ignoreLine(cleared);
+        return cleared;
+      }),
+    ignoreActiveLine: () => {
+      const line = activeLine === null ? undefined : lines[activeLine];
+      if (line !== undefined) ignoreLine(line);
+      setMenu(null);
+    },
     setActiveSkill: (skill: string) => updateActiveLine((line) => applySkill(line, skill)),
     setActiveOutcome: (outcome: Outcome) => updateActiveLine((line) => applyOutcome(line, outcome)),
+    setActiveDifficulty: (difficulty: Difficulty) =>
+      updateActiveLine((line) => applyDifficulty(line, difficulty)),
     setActiveVoice: (voice: string) => updateActiveLine((line) => applyVoice(line, voice)),
     handlePreviewClick,
     handleCaretLine,
     handleEditorChange,
+    handleEditorBlur,
     handleEditorScroll,
     handlePreviewScroll,
   };

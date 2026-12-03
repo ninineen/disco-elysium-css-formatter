@@ -44,6 +44,24 @@ export function highlightLine(line: string): string {
   return out.join("");
 }
 
+/**
+ * Wrap the first text occurrence of `label` in an already-highlighted line
+ * with a typo marker. Only matches text right after a tag, so attribute
+ * values and the middle of words are left alone.
+ */
+export function markTypo(highlighted: string, label: string): string {
+  const needle = `>${escapeHtml(label)}`;
+  const at = highlighted.indexOf(needle);
+  if (at === -1) return highlighted;
+  const start = at + 1;
+  const end = start + needle.length - 1;
+  return (
+    highlighted.slice(0, start) +
+    `<span class="tok-typo">${highlighted.slice(start, end)}</span>` +
+    highlighted.slice(end)
+  );
+}
+
 /** Syntax-highlight a multi-line HTML string, one <span> run of markup per line. */
 export function highlightHtml(source: string): string {
   return source.split("\n").map(highlightLine).join("\n");

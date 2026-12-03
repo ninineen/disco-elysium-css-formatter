@@ -1,4 +1,4 @@
-import { findSkill, findBenchVoice, type SkillClass } from "./skills";
+import { BENCH_VOICES, SKILLS, findSkill, findBenchVoice, type SkillClass } from "./skills";
 import { decodeTypographicEntities } from "./entities";
 
 /**
@@ -157,5 +157,165 @@ export function transformLine(line: string): string {
  * HTML pane reads as prose rather than entity soup.
  */
 export function transformDocument(html: string): string {
+  return recolorDocument(wrapPlainText(html));
+}
+
+/**
+ * Re-run the line parser over HTML that's already been through
+ * transformDocument (e.g. after hand edits). Colored lines pass through
+ * unchanged; newly well-formed check lines get colored.
+ */
+export function recolorDocument(html: string): string {
   return decodeTypographicEntities(html).split("\n").map(transformLine).join("\n");
+}
+
+const BLOCK_TAG = /<(p|div|h[1-6]|ul|ol|li|blockquote|hr|table|pre)\b/i;
+const ANY_TAG = /<\/?[a-z][^>]*>/i;
+
+/**
+ * Pasted prose with no block tags would otherwise render as one unclickable
+ * blob. Give each non-empty line its own <p>. Inline markup like <strong> is
+ * kept; text with no tags at all is escaped so stray < or & stay literal.
+ */
+export function wrapPlainText(input: string): string {
+  const text = input.replace(/\r\n?/g, "\n");
+  if (BLOCK_TAG.test(text)) return input;
+  const escape = !ANY_TAG.test(text);
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((line) => `<p>${escape ? escapeHtml(line) : line}</p>`)
+    .join("\n");
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// An uncoloured paragraph that opens with an ALL-CAPS label (bold or not)
+// followed by a [bracket] or dash — almost certainly a check we missed.
+const BOLD_LABEL = /^\s*<p>\s*<(strong|b)>([^<]{2,60})<\/\1>\s*(\[|—|–|-\s)/;
+const BARE_LABEL = /^\s*<p>\s*([A-Z][A-Z/' -]{2,40}?)\s*(\[[^\]]*\]|<strong>\[|—)/;
+
+// A coloured skill whose [bracket] was left uncoloured (no Success/Failure).
+const PLAIN_BRACKET = /class="de-skill[^"]*">[^<]*<\/span>\s*\[/;
+
+/**
+ * If a line looks like a skill check that wasn't coloured, say why in plain
+ * words; otherwise null.
+ */
+export function diagnoseLine(line: string): string | null {
+  const labelIssue = diagnoseColoredLabel(line);
+  if (labelIssue !== null) return labelIssue;
+
+  if (PLAIN_BRACKET.test(line) && !/\[—\]/.test(line)) {
+    return bracketMessage(line.match(/<\/span>\s*\[([^\]]*)\]/)?.[1] ?? "");
+  }
+
+  const bold = line.match(BOLD_LABEL);
+  const rawLabel = bold ? bold[2] : line.match(BARE_LABEL)?.[1];
+  if (!rawLabel) return null;
+  const letters = rawLabel.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 3 || letters !== letters.toUpperCase()) return null;
+
+  const name = rawLabel.trim();
+  const isSkill = skillClass(name) !== null;
+  const isVoice = !isSkill && findBenchVoice(name) !== undefined;
+  if (!isSkill && !isVoice) return unknownNameMessage(name);
+
+  if (!bold) return `${name} needs to be bold: wrap it in <strong>.`;
+  if (bold[1] === "b") return `Use <strong> instead of <b> around ${name}.`;
+  return isSkill
+    ? `${name} needs a check bracket right after it, like [Easy: Success].`
+    : `${name} needs a ruling bracket right after it, like [Sustained].`;
+}
+
+/**
+ * The label text on this line if it's an ALL-CAPS name the formatter doesn't
+ * know (a likely typo), so the editor can underline it. Otherwise null.
+ */
+export function misspeltLabel(line: string): string | null {
+  const colored = line.match(COLORED_LABEL);
+  if (colored) {
+    const label = (colored[2] ?? "").trim();
+    return label && skillClass(label) === null ? label : null;
+  }
+  const bold = line.match(BOLD_LABEL);
+  const raw = bold ? bold[2] : line.match(BARE_LABEL)?.[1];
+  if (!raw) return null;
+  const letters = raw.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 3 || letters !== letters.toUpperCase()) return null;
+  const name = raw.trim();
+  return skillClass(name) === null && findBenchVoice(name) === undefined ? name : null;
+}
+
+/** Line indexes that look like skill checks but weren't auto-coloured. */
+export function findUnrecognizedLines(lines: readonly string[]): number[] {
+  return lines.flatMap((line, index) => (diagnoseLine(line) === null ? [] : [index]));
+}
+
+const COLORED_LABEL = /<span class="de-skill ([a-z-]+)">([^<]*)<\/span>/;
+
+/**
+ * The color comes from the class, not the text, so editing an already-colored
+ * label (VOLITION → VOLTION) silently keeps the old color. Catch that.
+ */
+function diagnoseColoredLabel(line: string): string | null {
+  const match = line.match(COLORED_LABEL);
+  if (!match) return null;
+  const cls = match[1];
+  const label = (match[2] ?? "").trim();
+  if (!label) return null;
+
+  const labelCls = skillClass(label);
+  if (labelCls === null) return unknownNameMessage(label);
+  if (labelCls === cls) return null;
+
+  const coloredAs = SKILLS.find((skill) => skill.className === cls)?.name ?? cls;
+  return `The label says ${label} but it's colored as ${coloredAs}. Pick the skill below to fix it.`;
+}
+
+function bracketMessage(bracket: string): string {
+  if (/critical\s+failure/i.test(bracket)) {
+    return "Critical Failure isn't colored. Pick Failure below to color it red.";
+  }
+  return `[${bracket.trim()}] has no result to color. Write it like [Easy: Success] or [Easy: Failure].`;
+}
+
+const KNOWN_NAMES: readonly string[] = [...SKILLS, ...BENCH_VOICES].map((entry) => entry.name);
+
+function unknownNameMessage(name: string): string {
+  const guess = closestName(name);
+  const base = `"${name}" isn't a skill name the formatter knows.`;
+  return guess ? `${base} Did you mean ${guess}?` : base;
+}
+
+/** Nearest known name by edit distance, if it's close enough to be a typo. */
+function closestName(name: string): string | null {
+  const target = name.replace(/[^A-Z/ -]/g, "").trim();
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  for (const candidate of KNOWN_NAMES) {
+    const distance = editDistance(target, candidate);
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  const allowed = Math.max(1, Math.floor(target.length / 4));
+  return bestDistance <= allowed ? best : null;
+}
+
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
+    }
+    previous = current;
+  }
+  return previous[b.length]!;
 }

@@ -1,4 +1,4 @@
-﻿import { CheckIcon, DesktopIcon, LockIcon, WarningIcon } from "../../components/icons";
+import { CheckIcon, DesktopIcon, LockIcon, WarningIcon } from "../../components/icons";
 import UploadBox from "../../components/UploadBox";
 import { EXAMPLE_INPUT, EXAMPLE_OUTPUT } from "../../core/guideExample";
 import { highlightHtml } from "../../core/highlightHtml";
@@ -8,12 +8,18 @@ interface FormatterLandingProps {
   onFile: (text: string) => void;
   onOpenGuide: () => void;
   onTrySample: () => void;
+  sampleState: "idle" | "loading" | "error";
+  canRestore: boolean;
+  onRestore: () => void;
 }
 
 export default function FormatterLanding({
   onFile,
   onOpenGuide,
   onTrySample,
+  sampleState,
+  canRestore,
+  onRestore,
 }: FormatterLandingProps) {
   const copy = FORMATTER_COPY.intro;
 
@@ -55,9 +61,17 @@ export default function FormatterLanding({
         </aside>
 
         <section className="home-upload-section">
-          <button className="btn btn-primary home-sample-button" onClick={onTrySample}>
-            {copy.trySample}
+          {canRestore && (
+            <button className="btn" onClick={onRestore}>{copy.restore}</button>
+          )}
+          <button
+            className="btn btn-primary home-sample-button"
+            onClick={onTrySample}
+            disabled={sampleState === "loading"}
+          >
+            {sampleState === "loading" ? copy.loadingSample : copy.trySample}
           </button>
+          {sampleState === "error" && <p className="upload-box-hint" role="alert">{copy.sampleFailed}</p>}
           <div className="home-upload-divider" aria-hidden="true">or</div>
           <UploadBox onFile={onFile} />
           <div className="home-badges">

@@ -1,4 +1,6 @@
 import {
+  DIFFICULTIES,
+  applyDifficulty,
   applyOutcome,
   applySkill,
   applyVoice,
@@ -17,6 +19,7 @@ describe("parseBlock", () => {
       skillCls: "logic",
       outcome: "success",
       hasBracket: true,
+      difficulty: "Easy",
       voiceCls: null,
       isBench: false,
     });
@@ -27,6 +30,7 @@ describe("parseBlock", () => {
       skillCls: null,
       outcome: null,
       hasBracket: false,
+      difficulty: null,
       voiceCls: null,
       isBench: false,
     });
@@ -37,6 +41,7 @@ describe("parseBlock", () => {
       skillCls: null,
       outcome: null,
       hasBracket: true,
+      difficulty: null,
       voiceCls: "lieutenant",
       isBench: true,
     });
@@ -94,9 +99,29 @@ describe("applyOutcome", () => {
     );
   });
 
-  it("replaces a tierless bracket with the outcome word", () => {
+  it("gives a tierless bracket the default Medium difficulty", () => {
     const out = applyOutcome("<p>LOGIC [—] — text</p>", "success");
-    expect(out).toContain('<span class="de-check success">[Success]</span>');
+    expect(out).toContain('<span class="de-check success">[Medium: Success]</span>');
+  });
+
+  it("adds a Medium bracket after the skill when the line has none", () => {
+    const line = '<p class="de-convo"><span class="de-skill logic">LOGIC</span> — text</p>';
+
+    const out = applyOutcome(line, "failure");
+
+    expect(out).toBe(
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> ' +
+        '<span class="de-check failure">[Medium: Failure]</span> — text</p>'
+    );
+  });
+
+  it("keeps an existing difficulty when switching result", () => {
+    const line =
+      '<p class="de-convo"><span class="de-skill drama">DRAMA</span> [Formidable: Critical Failure] — O.</p>';
+
+    const out = applyOutcome(line, "failure");
+
+    expect(out).toContain('<span class="de-check failure">[Formidable: Failure]</span>');
   });
 
   it("leaves lines without brackets unchanged", () => {
@@ -155,5 +180,63 @@ describe("clearFormatting", () => {
   it("round-trips with applySkill on a plain line", () => {
     const plain = "<p>HALF-LIGHT [Heroic: failure] — text</p>";
     expect(clearFormatting(applySkill(plain, "HALF-LIGHT"))).toBe(plain);
+  });
+});
+
+describe("DIFFICULTIES", () => {
+  it("lists the game's nine tiers, easiest first", () => {
+    expect(DIFFICULTIES.map((d) => d.name)).toEqual([
+      "Trivial", "Easy", "Medium", "Challenging", "Formidable",
+      "Legendary", "Heroic", "Godly", "Impossible",
+    ]);
+  });
+});
+
+describe("applyDifficulty", () => {
+  it("swaps the tier of a colored check and keeps its result", () => {
+    const out = applyDifficulty(FORMATTED, "Heroic");
+
+    expect(out).toContain('<span class="de-check success">[Heroic: success]</span>');
+  });
+
+  it("keeps a Critical result when changing the tier", () => {
+    const out = applyDifficulty(
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Critical Success]</span> — x</p>',
+      "Godly"
+    );
+
+    expect(out).toContain("[Godly: Critical Success]");
+  });
+
+  it("adds a tier to a bracket that only has a result", () => {
+    const out = applyDifficulty('<p class="de-convo"><span class="de-skill logic">LOGIC</span> [Success] — x</p>', "Trivial");
+
+    expect(out).toContain("[Trivial: Success]");
+  });
+
+  it("leaves the no-roll [—] bracket alone", () => {
+    const line = '<p class="de-convo"><span class="de-skill shivers">SHIVERS</span> [—] — rain.</p>';
+
+    expect(applyDifficulty(line, "Easy")).toBe(line);
+  });
+
+  it("leaves a line with no bracket alone", () => {
+    const line = '<p class="de-convo"><span class="de-skill logic">LOGIC</span> — x</p>';
+
+    expect(applyDifficulty(line, "Easy")).toBe(line);
+  });
+});
+
+describe("parseBlock — difficulty", () => {
+  it("reads a known difficulty from the bracket, ignoring case", () => {
+    expect(parseBlock(FORMATTED).difficulty).toBe("Easy");
+  });
+
+  it("returns null for a tier that isn't one of the game's", () => {
+    expect(parseBlock("<p>LOGIC [Spicy: Success] — x</p>").difficulty).toBeNull();
+  });
+
+  it("returns null for a bracket with no tier", () => {
+    expect(parseBlock("<p>LOGIC [—] — x</p>").difficulty).toBeNull();
   });
 });
