@@ -1,5 +1,5 @@
 ﻿:root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f7f5f2;
   --panel: #ffffff;
   --border: #ddd6cd;
@@ -17,23 +17,24 @@
   font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1a17;
-    --panel: #24211d;
-    --border: #3a352d;
-    --text: #eae5db;
-    --text-dim: #a89e8c;
-    --accent: #d9695f;
-    --accent-hover: #e8837a;
-    --tok-tag: #c893dd;
-    --tok-attr: #cdae72;
-    --tok-string: #85c79c;
-    --tok-entity: #dba672;
-    --tok-punct: #7d7365;
-    --success: #3dbb7f;
-    --failure: #e57373;
-  }
+/* Theme is set on <html data-theme> by the inline script in index.html
+   (OS preference, or the user's saved choice from the header toggle). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1a17;
+  --panel: #24211d;
+  --border: #3a352d;
+  --text: #eae5db;
+  --text-dim: #a89e8c;
+  --accent: #d9695f;
+  --accent-hover: #e8837a;
+  --tok-tag: #c893dd;
+  --tok-attr: #cdae72;
+  --tok-string: #85c79c;
+  --tok-entity: #dba672;
+  --tok-punct: #7d7365;
+  --success: #3dbb7f;
+  --failure: #e57373;
 }
 
 * {
@@ -74,7 +75,22 @@ body {
 
 .app-nav {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  margin-left: 0.25rem;
+}
+
+.theme-toggle svg {
+  display: block;
 }
 
 .nav-btn {
@@ -119,8 +135,28 @@ body {
   color: var(--text-dim);
 }
 
-.footer-line a {
+/* Footer links need :link/:visited in the selector to beat the vendored AO3
+   stylesheet's `a:link` / `a:visited` colours (#111 / #666), which are
+   unreadable on the dark theme. */
+.app-footer a:link,
+.app-footer a:visited {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-bottom: none;
+}
+
+.app-footer a:hover {
+  color: var(--text);
+}
+
+.app-footer .footer-line a:link,
+.app-footer .footer-line a:visited {
   color: var(--accent);
+}
+
+.app-footer .footer-line a:hover {
+  color: var(--accent-hover);
 }
 
 .footer-links {
@@ -140,18 +176,14 @@ body {
   line-height: 0;
 }
 
+.app-footer a.footer-kofi {
+  text-decoration: none;
+}
+
 .footer-kofi:hover {
   background: #e14f50;
 }
 
-.footer-source {
-  color: var(--text-dim);
-  text-decoration: underline;
-}
-
-.footer-source:hover {
-  color: var(--text);
-}
 
 /* Upload box */
 
@@ -474,6 +506,7 @@ body {
   border: none;
   resize: none;
   overflow: hidden;
+  appearance: none;
   background: transparent;
   color: transparent;
   -webkit-text-fill-color: transparent;
@@ -481,7 +514,12 @@ body {
   outline: none;
 }
 
-.editor-input.is-editing {
+/* Explicit opaque panel background while editing: some browsers (seen in
+   Firefox dark mode) paint a light native background on a focused textarea,
+   which made the light dark-mode text unreadable. */
+.editor-input.is-editing,
+.editor-input.is-editing:focus {
+  background-color: var(--panel);
   color: var(--text);
   -webkit-text-fill-color: var(--text);
 }

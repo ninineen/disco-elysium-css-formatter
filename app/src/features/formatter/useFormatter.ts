@@ -24,12 +24,31 @@ type CopyStatus = "idle" | "success" | "error";
 
 const MENU_DIMENSIONS = { width: 240, height: 420 } as const;
 const SCROLL_SYNC_RELEASE_DELAY_MS = 150;
+const STORAGE_KEY = "de-formatter:htmlSource";
+const SAVE_DELAY_MS = 300;
+
+function loadSaved(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveSource(value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(STORAGE_KEY);
+    else window.localStorage.setItem(STORAGE_KEY, value);
+  } catch {
+    // Storage full or unavailable (e.g. private mode) — nothing to do.
+  }
+}
 
 type Pane = "source" | "preview";
 type LineUpdate = (line: string) => string;
 
 export function useFormatter() {
-  const [htmlSource, setHtmlSource] = useState<string | null>(null);
+  const [htmlSource, setHtmlSource] = useState<string | null>(loadSaved);
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [editorScrollNonce, setEditorScrollNonce] = useState(0);
@@ -48,6 +67,17 @@ export function useFormatter() {
     const line = lines[activeLine];
     return line === undefined ? null : parseBlock(line);
   }, [activeLine, lines]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => saveSource(htmlSource), SAVE_DELAY_MS);
+    // Flush immediately if the tab closes before the debounce fires.
+    const flush = () => saveSource(htmlSource);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [htmlSource]);
 
   useEffect(() => {
     const preview = previewRef.current;

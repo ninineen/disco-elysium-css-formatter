@@ -257,3 +257,43 @@ describe("transformLine — skill checks", () => {
       .toContain('de-skill visual-calculus');
   });
 });
+
+describe("transformLine — primal voices", () => {
+  it("colours a bracketless Ancient Reptilian Brain line", () => {
+    expect(
+      transformLine("<p><strong>ANCIENT REPTILIAN BRAIN</strong> — We were sleeping.</p>")
+    ).toBe(
+      '<p class="de-convo"><span class="de-skill ancient-reptilian-brain">ANCIENT REPTILIAN BRAIN</span> — We were sleeping.</p>'
+    );
+  });
+
+  it("keeps a mood tag on a bracketless Limbic System line", () => {
+    expect(
+      transformLine("<p><strong>LIMBIC SYSTEM</strong> (already crying) — boat.</p>")
+    ).toBe(
+      '<p class="de-convo"><span class="de-skill limbic-system">LIMBIC SYSTEM</span> (already crying) — boat.</p>'
+    );
+  });
+
+  it("accepts THE LIMBIC SYSTEM", () => {
+    expect(transformLine("<p><strong>THE LIMBIC SYSTEM</strong> — boat.</p>")).toContain(
+      '<span class="de-skill limbic-system">THE LIMBIC SYSTEM</span>'
+    );
+  });
+
+  it("still colours a primal voice's check when it has one", () => {
+    expect(
+      transformLine("<p><strong>LIMBIC SYSTEM</strong> [Medium: Success] — boat.</p>")
+    ).toContain('<span class="de-check success">[Medium: Success]</span>');
+  });
+
+  it("does not treat a bare primal label as a line", () => {
+    const input = "<p><strong>LIMBIC SYSTEM</strong></p>";
+    expect(transformLine(input)).toBe(input);
+  });
+
+  it("leaves other skills without a bracket alone", () => {
+    const input = "<p><strong>LOGIC</strong> — control.</p>";
+    expect(transformLine(input)).toBe(input);
+  });
+});

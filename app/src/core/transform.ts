@@ -11,6 +11,12 @@ export function skillClass(label: string): SkillClass | null {
   return findSkill(base)?.className ?? null;
 }
 
+/** Skills that may appear without a check bracket (they never roll). */
+const PRIMAL_CLASSES: ReadonlySet<SkillClass> = new Set<SkillClass>([
+  "ancient-reptilian-brain",
+  "limbic-system",
+]);
+
 /**
  * Determine success/failure class from the bracket content.
  * Returns "success" | "failure" | null (for [â€”] or unrecognised).
@@ -104,7 +110,11 @@ export function transformLine(line: string): string {
   if (!trimmedRest) return line;
 
   const bracketStart = trimmedRest.indexOf("[");
-  if (bracketStart !== 0) return line;
+  if (bracketStart !== 0) {
+    // The primal voices speak unprompted in the game — no check, no bracket.
+    if (!PRIMAL_CLASSES.has(cls)) return line;
+    return `<p class="de-convo"><span class="de-skill ${cls}">${rawLabel}</span>${rest}${closeTag}`;
+  }
 
   const bracketEnd = trimmedRest.indexOf("]");
   if (bracketEnd === -1) return line;
