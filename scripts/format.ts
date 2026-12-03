@@ -1,8 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
 
-export { skillClass, checkClass, transformLine } from "../app/src/core/transform";
-import { transformLine } from "../app/src/core/transform";
+export { skillClass, checkClass, transformLine, transformDocument } from "../app/src/core/transform";
+import { transformDocument } from "../app/src/core/transform";
 
 function main() {
   const inputPath = process.argv[2];
@@ -18,8 +18,9 @@ function main() {
   }
 
   const raw = fs.readFileSync(absInput, "utf8");
-  const lines = raw.split("\n");
-  const out = lines.map(transformLine).join("\n");
+  // Same pipeline as the web app: plain text gets paragraphs, entities are
+  // decoded, then every line is colored.
+  const out = transformDocument(raw);
 
   const ext = path.extname(absInput);
   const base = absInput.slice(0, -ext.length);

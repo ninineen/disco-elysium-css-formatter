@@ -176,6 +176,33 @@ body {
   gap: 0.9rem;
 }
 
+/* "v1.0.0 · What's new" pill linking to the changelog. */
+.footer-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.app-footer a.footer-version:link,
+.app-footer a.footer-version:visited {
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  text-decoration: none;
+}
+
+.app-footer a.footer-version:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.footer-version-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
 .footer-kofi {
   display: inline-flex;
   align-items: center;

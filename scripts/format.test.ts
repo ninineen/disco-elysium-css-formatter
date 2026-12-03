@@ -1,4 +1,4 @@
-import { skillClass, checkClass, transformLine } from "./format";
+import { skillClass, checkClass, transformLine, transformDocument } from "./format";
 
 // ---------------------------------------------------------------------------
 // skillClass
@@ -300,5 +300,27 @@ describe("transformLine — primal voices", () => {
   it("leaves other skills without a bracket alone", () => {
     const input = "<p><strong>LOGIC</strong> — control.</p>";
     expect(transformLine(input)).toBe(input);
+  });
+});
+
+describe("CLI uses the web app's full pipeline", () => {
+  it("gives plain text its own paragraphs and colors the check line", () => {
+    const input = "Kim looks at you.\nVOLITION [Easy: Success] — Just say it.";
+
+    const output = transformDocument(input);
+
+    expect(output).toBe(
+      "<p>Kim looks at you.</p>\n" +
+        '<p class="de-convo"><span class="de-skill volition">VOLITION</span> ' +
+        '<span class="de-check success">[Easy: Success]</span> — Just say it.</p>'
+    );
+  });
+
+  it("decodes typographic entities like the web app", () => {
+    const input = "<p>He&rsquo;s here.</p>";
+
+    const output = transformDocument(input);
+
+    expect(output).toBe("<p>He’s here.</p>");
   });
 });

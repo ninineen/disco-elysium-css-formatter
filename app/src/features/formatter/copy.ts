@@ -55,6 +55,9 @@
     kofiUrl: "https://ko-fi.com/ninineen",
     kofiAriaLabel: "Buy me a coffee on Ko-fi",
     sourceUrl: "https://github.com/ninineen/disco-elysium-css-formatter",
+    changelogUrl: "https://github.com/ninineen/disco-elysium-css-formatter/blob/main/CHANGELOG.md",
+    whatsNew: "What's new",
+    changelogTitle: "Read the changelog on GitHub",
   }
 } as const;
 
