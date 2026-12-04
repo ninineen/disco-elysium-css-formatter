@@ -46,6 +46,10 @@ interface HintSpec {
   bend: 1 | -1;
   /** Label sits beside the target (vertically centred) rather than below it. */
   side?: boolean;
+  /** Wording for the phone list, when the note's own wording points somewhere. */
+  compactText?: string;
+  /** No numbered circle on phones (the target is in the middle of the page). */
+  noBadge?: boolean;
 }
 
 const HINTS: readonly HintSpec[] = [
@@ -94,6 +98,8 @@ const HINTS: readonly HintSpec[] = [
     target: "[data-hint-demo]",
     fallback: ".preview-pane .de-skill",
     text: "Click any line to pick its skill, result & difficulty",
+    compactText: "Tap any line in the preview to pick its skill, result & difficulty",
+    noBadge: true,
     fx: 0,
     fy: 0.5,
     dx: -40,
@@ -154,6 +160,7 @@ const HINTS: readonly HintSpec[] = [
   {
     target: ".editor-scroll",
     text: "Your HTML. Edit it here and the preview follows",
+    compactText: "Your HTML box. Edit it and the preview below follows",
     fx: 0.55,
     fy: 0.55,
     dx: -120,
@@ -323,6 +330,49 @@ function placeHints(): PlacedHint[] {
   });
 }
 
+/** Narrow screens get numbered circles and a list instead of arrows. */
+const COMPACT_QUERY = "(max-width: 1079px)";
+
+function isCompact(): boolean {
+  return window.matchMedia(COMPACT_QUERY).matches;
+}
+
+interface CompactNote {
+  key: string;
+  text: string;
+  content?: ReactNode;
+  /** Numbered circle's centre, or null when the target isn't on screen. */
+  badge: { x: number; y: number } | null;
+}
+
+/** Phone version: notes in a list, each tied to its button by a number. */
+function placeCompact(): CompactNote[] {
+  document.querySelector(".app-header h1")?.classList.add(RAISED_CLASS);
+  const notes = HINTS.filter((spec) => !spec.target.startsWith(".block-menu")).map((spec) => {
+    // The footer is where the list goes, so the Ko-fi note gets no circle.
+    const rect = spec.noBadge || spec.target.startsWith(".app-footer") ? null : findTarget(spec);
+    const element = rect && document.querySelector(spec.target);
+    let badge = rect ? { x: rect.right - 2, y: rect.top + 2 } : null;
+    // A full-width line of text: put the circle just after the words.
+    if (element && !element.matches("button, a, .editor-scroll")) {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const words = range.getBoundingClientRect();
+      badge = { x: words.right + 18, y: words.top + words.height / 2 };
+    }
+    if (badge) badge.x = Math.min(badge.x, window.innerWidth - 14);
+    return {
+      key: spec.text,
+      text: spec.compactText ?? spec.text,
+      content: spec.compactText ? undefined : spec.content,
+      badge,
+    };
+  });
+  // Numbered notes first, top to bottom, so the numbers read in order.
+  const order = (note: CompactNote) => (note.badge ? note.badge.y * 10000 + note.badge.x : Infinity);
+  return notes.sort((a, b) => order(a) - order(b));
+}
+
 interface WorkspaceHintsProps {
   onClose: () => void;
 }
@@ -334,6 +384,7 @@ interface WorkspaceHintsProps {
 export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
   const [placed, setPlaced] = useState<PlacedHint[]>([]);
   const [covered, setCovered] = useState<ReadonlySet<string>>(new Set());
+  const [compact, setCompact] = useState<CompactNote[] | null>(null);
 
   // Notes that would sit under the demo menu are hidden (narrow windows).
   useLayoutEffect(() => {
@@ -356,6 +407,12 @@ export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
     markHintsSeen();
     const update = () => {
       clearRaised();
+      if (isCompact()) {
+        setPlaced([]);
+        setCompact(placeCompact());
+        return;
+      }
+      setCompact(null);
       markDemoLine();
       setPlaced(placeHints());
     };
@@ -364,7 +421,8 @@ export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
     // and measure once it has rendered.
     let measureTimer = 0;
     const openTimer = window.setTimeout(() => {
-      openDemoMenu();
+      // No room for the demo menu and its notes on a phone.
+      if (!isCompact()) openDemoMenu();
       measureTimer = window.setTimeout(update, 120);
     }, 80);
     // A freshly loaded document gets its "Saved …" time after the autosave
@@ -388,6 +446,41 @@ export default function WorkspaceHints({ onClose }: WorkspaceHintsProps) {
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose]);
+
+  if (compact) {
+    let number = 0;
+    const numbered = compact.map((note) => ({ ...note, number: note.badge ? ++number : 0 }));
+    return (
+      <>
+        <div className="hints hints-compact" role="dialog" aria-label="Quick tips" onClick={onClose}>
+          <ol className="hints-list">
+            {numbered.map((note) => (
+              <li key={note.key}>
+                {note.number ? (
+                  <span className="hints-badge" aria-hidden="true">{note.number}</span>
+                ) : (
+                  <span className="hints-bullet" aria-hidden="true">•</span>
+                )}
+                <span>{note.content ?? note.text}</span>
+              </li>
+            ))}
+          </ol>
+          <button className="hints-close" onClick={onClose} autoFocus>
+            Got it, tap anywhere to start
+          </button>
+        </div>
+        <div className="hints-badges" aria-hidden="true">
+          {numbered.map((note) =>
+            note.badge ? (
+              <span key={note.key} className="hints-badge" style={{ left: note.badge.x, top: note.badge.y }}>
+                {note.number}
+              </span>
+            ) : null
+          )}
+        </div>
+      </>
+    );
+  }
 
   return (
     <div className="hints" role="dialog" aria-label="Quick tips" onClick={onClose}>

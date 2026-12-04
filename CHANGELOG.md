@@ -9,6 +9,20 @@ live on GitHub Pages.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+### Changed
+
+- On screens narrower than 1080px, the first-visit tips are numbered
+  circles on the buttons with a list of notes, instead of arrows.
+
+### Fixed
+
+- The workspace was squeezed into one screen on phones, leaving the HTML
+  and preview boxes a few lines tall. The page now scrolls and both boxes
+  get a usable height; the header and toolbar are more compact.
+- The first-visit tips piled on top of each other on phones and tablets.
+
 ## [1.0.0] - 2026-12-04
 
 First full release: the formatter explains lines it couldn't color, works
@@ -141,5 +155,6 @@ work safer with undo, restore and save times.
 
 - First release: chapter formatter and AO3 local previewer.
 
-[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ninineen/disco-elysium-css-formatter/releases/tag/v1.0.0
