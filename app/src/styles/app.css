@@ -1145,6 +1145,70 @@ button.inline-link {
   cursor: pointer;
 }
 
+/* Phones: tips become numbered circles on the buttons plus a list of notes. */
+/* Notes sit over the page on phones, so hide more of it. */
+.hints.hints-compact {
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+}
+
+.hints-badges {
+  position: fixed;
+  inset: 0;
+  z-index: 52;
+  pointer-events: none;
+}
+
+.hints-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--text-dim);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text-dim);
+  font-family: "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Neue", "Chalkboard SE", cursive;
+  font-size: 0.85rem;
+  line-height: 1.3rem;
+  text-align: center;
+}
+
+.hints-list {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 4.5rem;
+  max-height: calc(100% - 6rem);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: "Segoe Print", "Bradley Hand", "Noteworthy", "Comic Neue", "Chalkboard SE", cursive;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--hint-ink);
+}
+
+.hints-list li {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.hints-list .hints-badge {
+  position: static;
+  flex: none;
+  transform: none;
+}
+
+.hints-list .hints-bullet {
+  flex: none;
+  width: 1.5rem;
+  text-align: center;
+}
+
 /* Small "are you sure" popup (native <dialog>). */
 .confirm-dialog {
   max-width: 24rem;
@@ -1304,4 +1368,73 @@ button.inline-link {
 
 .guide-warning {
   margin: 0.75rem 0;
+}
+
+/* Phones: the page scrolls instead of squeezing the workspace into one
+   screen, so the two panes get a usable height. */
+@media (max-width: 640px) {
+  .app-header {
+    padding: 0.6rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .app-header h1 {
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+
+  .app-nav {
+    gap: 0.35rem;
+  }
+
+  .nav-btn {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  .app-main {
+    padding: 1rem 0.75rem;
+  }
+
+  .app:has(.formatter) {
+    height: auto;
+  }
+
+  .formatter {
+    flex: none;
+    gap: 0.75rem;
+  }
+
+  .formatter-toolbar {
+    gap: 0.5rem;
+  }
+
+  .formatter-toolbar .btn {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  .formatter-help {
+    margin-left: 0;
+  }
+
+  .formatter-saved {
+    order: 1;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .formatter-panes {
+    flex: none;
+  }
+
+  .formatter-panes .pane:first-child {
+    height: 40svh;
+    min-height: 14rem;
+  }
+
+  .formatter-panes .pane:last-child {
+    height: 65svh;
+    min-height: 18rem;
+  }
 }
