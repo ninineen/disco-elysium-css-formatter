@@ -231,17 +231,17 @@ function CheckAnatomy() {
           </span>
           <Space />
           <span className="de-check success">
-            <Part label="Open bracket" side="above" level={1}>[</Part>
+            <Part name="open" label="Open bracket" side="above" level={1}>[</Part>
             <Part label="Difficulty" side="below" level={2}>Easy</Part>
             <Part label="Colon" side="above" level={2}>:</Part>
             <Space />
             <Part label="Result" side="below" level={1}>Success</Part>
-            <Part label="Close bracket" side="above" level={1}>]</Part>
+            <Part name="close" label="Close bracket" side="above" level={1}>]</Part>
           </span>
           <Space />
-          <Part label="Em dash — (not -)" side="below" level={1}>—</Part>
+          <Part name="dash" label="Em dash — (not -)" side="below" level={1}>—</Part>
           <Space />
-          <Part label="What the skill says" side="below" level={2}>Just say it.</Part>
+          <Part name="says" label="What the skill says" side="below" level={2}>Just say it.</Part>
         </div>
       </div>
       <figcaption>
@@ -252,18 +252,21 @@ function CheckAnatomy() {
 }
 
 function Part({
+  name,
   label,
   side,
   level,
   children,
 }: {
+  /** Set on the pieces whose label moves on phones. */
+  name?: "open" | "close" | "dash" | "says";
   label: string;
   side: "above" | "below";
   level: 1 | 2;
   children: ReactNode;
 }) {
   return (
-    <span className={`anatomy-part anatomy-${side} anatomy-level-${level}`}>
+    <span className={`anatomy-part anatomy-${side} anatomy-level-${level}${name ? ` anatomy-${name}` : ""}`}>
       {children}
       <span className="anatomy-label">{label}</span>
     </span>
