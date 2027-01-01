@@ -5,8 +5,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
 } from "react";
 import { getTopVisibleFraction, scrollElementIntoFraction } from "../core/paneSync";
+import { formatPasted } from "../core/cleanHtml";
 import { highlightLine, markTypo } from "../core/highlightHtml";
 
 export interface HtmlEditorProps {
@@ -112,6 +114,15 @@ function HtmlEditor(
     }
   }
 
+  /** Clean and color a chapter pasted from a file or another editor. */
+  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const formatted = formatPasted(event.clipboardData.getData("text"));
+    if (formatted === null) return;
+    event.preventDefault();
+    // Deprecated, but the only way to insert text that Ctrl/Cmd+Z can undo.
+    document.execCommand("insertText", false, formatted);
+  }
+
   return (
     <div className="editor-scroll" ref={scrollRef} onScroll={onScroll}>
       <div className="editor-stack">
@@ -133,6 +144,7 @@ function HtmlEditor(
           value={value}
           spellCheck={false}
           onChange={(e) => onChange(e.target.value)}
+          onPaste={handlePaste}
           onSelect={(e) => reportCaret(e.currentTarget)}
           onDragStart={(e) => e.preventDefault()}
           onFocus={() => setFocused(true)}

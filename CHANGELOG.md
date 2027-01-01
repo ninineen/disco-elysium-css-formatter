@@ -9,6 +9,16 @@ went live on GitHub Pages.
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-01
+
+### Fixed
+
+- Skill checks lost their colors when a chapter from another editor was pasted
+  into the HTML box, or when you opened work saved by an older version. It's now
+  cleaned up and colored the same way as a file you load.
+- The HTML box, Copy and Download never keep the parts of a full web page that
+  AO3 doesn't take, like the `<head>` and its styles.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added
@@ -202,7 +212,8 @@ saved.
 
 - First release, with the chapter formatter and a local AO3 previewer.
 
-[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ninineen/disco-elysium-css-formatter/releases/tag/v1.0.0

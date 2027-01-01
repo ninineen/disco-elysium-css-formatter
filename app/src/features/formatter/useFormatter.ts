@@ -10,13 +10,13 @@ import {
   type Difficulty,
   type Outcome,
 } from "../../core/blockEdit";
-import { cleanHtml } from "../../core/cleanHtml";
+import { formatChapter, formatEdited } from "../../core/cleanHtml";
 import {
   getTopVisibleFraction,
   nearestBlockIndex,
   scrollElementIntoFraction,
 } from "../../core/paneSync";
-import { diagnoseLine, misspeltLabel, recolorDocument, transformDocument } from "../../core/transform";
+import { diagnoseLine, misspeltLabel } from "../../core/transform";
 import { copyText } from "./copyText";
 import { renderPreview, type PreviewBlock } from "./previewBlocks";
 
@@ -75,6 +75,17 @@ function writeStored(key: string, value: string | null) {
 }
 
 const loadSaved = () => readStored(STORAGE_KEY);
+
+/** The saved work, formatted in case an older version saved it as a full page. */
+function openSaved(): string | null {
+  const saved = loadSaved();
+  if (saved === null) return null;
+  const formatted = formatEdited(saved, loadIgnored());
+  // Stored right away, so "Saved …" keeps the time of the last real edit.
+  if (formatted !== saved) writeStored(STORAGE_KEY, formatted);
+  return formatted;
+}
+
 /** Save the work, stamping the time only when it actually changed. */
 function saveSource(value: string | null): number | null {
   if (value === loadSaved()) return readTime(SAVED_AT_KEY);
@@ -88,7 +99,7 @@ type Pane = "source" | "preview";
 type LineUpdate = (line: string) => string;
 
 export function useFormatter() {
-  const [htmlSource, setHtmlSource] = useState<string | null>(loadSaved);
+  const [htmlSource, setHtmlSource] = useState<string | null>(openSaved);
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
   const [editorScrollNonce, setEditorScrollNonce] = useState(0);
@@ -238,7 +249,7 @@ export function useFormatter() {
   }
 
   function loadFile(text: string) {
-    setHtmlSource(transformDocument(cleanHtml(text)));
+    setHtmlSource(formatChapter(text));
     setUndoStack([]);
     setActiveLine(null);
     setMenu(null);
@@ -269,10 +280,11 @@ export function useFormatter() {
     // Save it straight away with its original time, so "Saved …" shows when
     // it was last edited rather than when it was restored.
     const editedAt = discardedAt ?? Date.now();
-    writeStored(STORAGE_KEY, discarded);
+    const restored = formatEdited(discarded, ignored);
+    writeStored(STORAGE_KEY, restored);
     writeStored(SAVED_AT_KEY, String(editedAt));
     setSavedAt(editedAt);
-    setHtmlSource(discarded);
+    setHtmlSource(restored);
     setDiscarded(null);
     setDiscardedAt(null);
     writeStored(DISCARDED_KEY, null);
@@ -301,7 +313,7 @@ export function useFormatter() {
 
   function downloadHtml() {
     if (htmlSource === null) return;
-    const url = URL.createObjectURL(new Blob([htmlSource], { type: "text/html" }));
+    const url = URL.createObjectURL(new Blob([formatEdited(htmlSource, ignored)], { type: "text/html" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "chapter-formatted.html";
@@ -355,7 +367,7 @@ export function useFormatter() {
     isTyping.current = false;
     if (htmlSource === null) return;
     // Lines the writer un-formatted or ignored stay plain.
-    const recolored = recolorDocument(htmlSource, ignored);
+    const recolored = formatEdited(htmlSource, ignored);
     if (recolored === htmlSource) {
       setCheckedSource(htmlSource);
       return;
@@ -432,7 +444,7 @@ export function useFormatter() {
   async function copyHtml() {
     if (htmlSource === null) return;
 
-    const didCopy = await copyText(htmlSource);
+    const didCopy = await copyText(formatEdited(htmlSource, ignored));
     setCopyStatus(didCopy ? "success" : "error");
     window.clearTimeout(copyStatusTimeout.current);
     copyStatusTimeout.current = window.setTimeout(() => {

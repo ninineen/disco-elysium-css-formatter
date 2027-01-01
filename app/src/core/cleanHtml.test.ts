@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { cleanHtml } from "./cleanHtml";
+import { cleanHtml, formatEdited, formatPasted } from "./cleanHtml";
 import { findUnrecognizedLines, transformDocument } from "./transform";
 
 const { window } = new JSDOM("");
@@ -291,5 +291,50 @@ describe("cleanHtml", () => {
 
   it("separates paragraphs that share a line with something else", () => {
     expect(clean("  <p>A</p><p>B</p><hr>")).toBe("<p>A</p>\n<p>B</p>\n<hr>");
+  });
+});
+
+describe("formatEdited", () => {
+  const format = (html: string, keepAsIs?: ReadonlySet<string>) => formatEdited(html, keepAsIs, window);
+  const COLORED = transformDocument(PLAIN);
+  const OBSIDIAN = EXPORTS["Obsidian, with colored spans"];
+
+  it("cleans and colors a full page", () => {
+    expect(format(OBSIDIAN)).toBe(COLORED);
+  });
+
+  it("keeps every check colored after the head of a page is deleted by hand", () => {
+    const body = OBSIDIAN.slice(OBSIDIAN.indexOf('<div class="scene-block">'), OBSIDIAN.indexOf("</body>"));
+
+    const checks = (html: string) => html.split("\n").filter((line) => line.includes("de-skill"));
+    expect(checks(format(body))).toEqual(checks(COLORED));
+  });
+
+  it("leaves classes and styles the writer added by hand", () => {
+    const html = `${COLORED}\n<p class="mine">Hi [sic].</p>\n<p><span class="de-skill logic" id="x">LOGIC</span> [—]</p>`;
+
+    expect(format(html)).toContain('<p class="mine">Hi [sic].</p>');
+    expect(format(COLORED)).toBe(COLORED);
+  });
+
+  it("leaves lines marked as not a check", () => {
+    const line = '<p dir="auto"><b>LOGIC</b> [Easy: Success] — Hm.</p>';
+
+    expect(format(line)).toContain("de-skill");
+    expect(format(line, new Set([line]))).toBe(line);
+  });
+});
+
+describe("formatPasted", () => {
+  it.each(Object.entries(EXPORTS))("cleans and colors a chapter pasted from %s", (_editor, html) => {
+    expect(formatPasted(html, window)?.replace(/\u00a0/g, " ")).toBe(transformDocument(PLAIN));
+  });
+
+  it.each([
+    ["plain text", "LOGIC [Easy: Success] — Hm."],
+    ["a piece of a line", '<span class="x">Hm</span>'],
+    ["HTML that's already plain", PLAIN],
+  ])("pastes %s as it is", (_kind, text) => {
+    expect(formatPasted(text, window)).toBeNull();
   });
 });

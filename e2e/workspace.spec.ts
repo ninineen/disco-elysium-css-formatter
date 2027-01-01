@@ -100,6 +100,29 @@ test("a file from another editor loads as plain paragraphs with colored checks",
   );
 });
 
+for (const [kind, chapter] of [
+  ["a full page", FULL_PAGE_CHAPTER],
+  ["a page without its head", FULL_PAGE_CHAPTER.slice(FULL_PAGE_CHAPTER.indexOf("<h1>")).replace("<p>", '<p dir="auto">')],
+] as const) {
+  test(`${kind} pasted into the HTML box is cleaned and colored`, async ({ page }) => {
+    await loadText(page, SHORT_LINE);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), chapter);
+    await source(page).selectText();
+    await page.keyboard.press("ControlOrMeta+V");
+
+    await expect(source(page)).toHaveValue(/^<h1>One-shots<\/h1>\n<p class="de-convo">.*<\/p>$/);
+    await expect(preview(page).locator(".de-skill.logic")).toHaveText("LOGIC");
+  });
+}
+
+test("work saved as a full page opens cleaned and colored", async ({ page }) => {
+  await page.addInitScript((html) => window.localStorage.setItem("de-formatter:htmlSource", html), FULL_PAGE_CHAPTER);
+  await page.goto("/");
+
+  await expect(source(page)).toHaveValue(/^<h1>One-shots<\/h1>\n<p class="de-convo">.*<\/p>$/);
+  await expect(preview(page).locator(".de-skill.logic")).toHaveText("LOGIC");
+});
+
 test("the preview scrolls with the wheel, the HTML follows, and a click picks the right line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loadSample(page);

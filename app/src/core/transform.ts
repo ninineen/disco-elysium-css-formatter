@@ -265,7 +265,7 @@ export function colorPlainBracket(line: string): string {
   );
 }
 
-const BLOCK_TAG = /<(p|div|h[1-6]|ul|ol|li|blockquote|hr|table|pre)\b/i;
+export const BLOCK_TAG = /<(p|div|h[1-6]|ul|ol|li|blockquote|hr|table|pre)\b/i;
 const ANY_TAG = /<\/?[a-z][^>]*>/i;
 
 /**

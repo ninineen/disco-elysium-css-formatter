@@ -1,5 +1,5 @@
 import createDOMPurify, { type WindowLike } from "dompurify";
-import { wrapPlainText } from "./transform";
+import { BLOCK_TAG, recolorDocument, transformDocument, wrapPlainText } from "./transform";
 
 /**
  * Turns HTML from any editor into the plain format AO3 gives you when you
@@ -76,6 +76,36 @@ export function cleanHtml(input: string, view: WindowLike = window): string {
   const body = createDOMPurify(view).sanitize(page.body ?? "", { ALLOWED_TAGS, ALLOWED_ATTR, RETURN_DOM: true });
   if (!body) return "";
   return new Cleaner(readClassStyles(sheets.join("\n"))).clean(body);
+}
+
+// Parts of a full page that AO3 doesn't take.
+const PAGE_TAG = /<(?:!doctype|html|head|body|style|link|meta|title)\b/i;
+
+/** Color a chapter from any editor, for a file or text that was just opened. */
+export function formatChapter(html: string, view?: WindowLike): string {
+  return transformDocument(cleanHtml(html, view));
+}
+
+/**
+ * Color work that's already in the HTML box, without undoing what the writer
+ * did by hand. A full page is cleaned. Otherwise only lines that turn out to be
+ * checks are, so classes the writer added elsewhere stay.
+ */
+export function formatEdited(html: string, keepAsIs: ReadonlySet<string> = new Set(), view?: WindowLike): string {
+  return recolorDocument(PAGE_TAG.test(html) ? cleanHtml(html, view) : html, keepAsIs)
+    .split("\n")
+    .map((line) => {
+      if (!line.includes("[") || keepAsIs.has(line.trim()) || isPlain(line)) return line;
+      const formatted = formatChapter(line, view);
+      return /class="de-(?:skill|voice)/.test(formatted) ? formatted : line;
+    })
+    .join("\n");
+}
+
+/** What to put in the HTML box for pasted text, or null to paste it as it is. */
+export function formatPasted(text: string, view?: WindowLike): string | null {
+  const isChapter = PAGE_TAG.test(text) || BLOCK_TAG.test(text);
+  return isChapter && !isPlain(text) ? formatChapter(text, view) : null;
 }
 
 /** "c1" or "span.s1" → its declarations, for editors that bold with a class. */
