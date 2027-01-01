@@ -9,6 +9,14 @@ went live on GitHub Pages.
 
 ## [Unreleased]
 
+### Added
+
+- You can use HTML from other editors, like Obsidian, Google Docs, Scrivener or
+  Word. It gets cleaned up first, so skill checks are colored even if the file
+  came with its own classes and styles. Bold, italics, underline,
+  strikethrough, centering, headings, lists, links and images are kept. Text
+  colors, fonts and classes that aren't from the workskin are removed.
+
 ### Changed
 
 - Dark mode has a darker background, so skill colors are easier to read. The
@@ -21,7 +29,7 @@ went live on GitHub Pages.
   stopped growing on very wide screens. Now it always fills its box.
 - Loading a chapter saved as a full web page could shrink or restyle the whole
   app, because the app picked up the chapter's own styles. The preview ignores
-  them now. The HTML you copy or download hasn't changed.
+  them now.
 - Clicking a line in the preview could edit a different line of the HTML, in
   chapters saved as a full web page or wrapped in a tag like `<blockquote>`.
 - You could only scroll the preview by scrolling the HTML. Now you can scroll

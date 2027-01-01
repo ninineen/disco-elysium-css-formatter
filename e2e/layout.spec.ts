@@ -142,7 +142,9 @@ test("a chapter's own styles don't restyle the app", async ({ page }) => {
   };
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  await loadText(page, FULL_PAGE_CHAPTER);
+  // Loading a file drops its styles, but they can still be typed or pasted in.
+  await loadText(page, SHORT_LINE);
+  await source(page).fill(FULL_PAGE_CHAPTER);
   await expectAppStyles();
   await expect(source(page)).toHaveValue(/max-width: 700px/);
 

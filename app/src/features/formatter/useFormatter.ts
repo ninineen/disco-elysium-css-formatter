@@ -10,6 +10,7 @@ import {
   type Difficulty,
   type Outcome,
 } from "../../core/blockEdit";
+import { cleanHtml } from "../../core/cleanHtml";
 import {
   getTopVisibleFraction,
   nearestBlockIndex,
@@ -237,7 +238,7 @@ export function useFormatter() {
   }
 
   function loadFile(text: string) {
-    setHtmlSource(transformDocument(text));
+    setHtmlSource(transformDocument(cleanHtml(text)));
     setUndoStack([]);
     setActiveLine(null);
     setMenu(null);

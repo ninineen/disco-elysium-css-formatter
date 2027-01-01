@@ -5,6 +5,7 @@ import {
   loadText,
   preview,
   SHORT_CHAPTER,
+  SHORT_LINE,
   skipTips,
   source,
   WRAPPED_CHAPTER,
@@ -63,10 +64,12 @@ for (const [kind, chapter] of [
   ["saved as a full page", FULL_PAGE_CHAPTER],
   ["inside a wrapper", WRAPPED_CHAPTER],
 ] as const) {
-  test(`the line menu edits the clicked line in a chapter ${kind}`, async ({ page }) => {
-    await loadText(page, chapter);
+  test(`the line menu edits the clicked line in the HTML box, with a chapter ${kind}`, async ({ page }) => {
+    await loadText(page, SHORT_LINE);
+    await source(page).fill(chapter);
+    await source(page).blur();
+    await expect(source(page)).toHaveValue(/<span class="de-skill logic">LOGIC<\/span>/);
     const original = await source(page).inputValue();
-    expect(original).toContain('<span class="de-skill logic">LOGIC</span>');
 
     await preview(page).locator("p", { hasText: "LOGIC" }).click();
     await page
@@ -79,6 +82,23 @@ for (const [kind, chapter] of [
     );
   });
 }
+
+test("a file from another editor loads as plain paragraphs with colored checks", async ({ page }) => {
+  await loadText(
+    page,
+    FULL_PAGE_CHAPTER.replace(
+      "<p><strong>LOGIC</strong> [Easy: Success] — It was plugged in.</p>",
+      '<p dir="auto"><span style="font-weight: 700">LOGIC</span> <span class="x" style="color: green">[Easy: Success]</span> — <i>It was <b>plugged</b> in.</i></p>'
+    )
+  );
+
+  await expect(source(page)).toHaveValue(
+    [
+      "<h1>One-shots</h1>",
+      '<p class="de-convo"><span class="de-skill logic">LOGIC</span> <span class="de-check success">[Easy: Success]</span> — <em>It was <strong>plugged</strong> in.</em></p>',
+    ].join("\n")
+  );
+});
 
 test("the preview scrolls with the wheel, the HTML follows, and a click picks the right line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

@@ -14,6 +14,7 @@ No installation needed. It runs entirely in your browser, and your chapter text 
 - **Tells you what's wrong.** Lines that look like checks but didn't get colored get a red bar, with the reason when you hover ("Did you mean VOLITION?", missing bracket, wrong bold tag…). The **lines to check** button steps through them
 - **Fix any line by clicking it.** Pick the skill, Success or Failure, and the difficulty (Trivial to Impossible) from a menu. The em dash is added for you
 - **Kim's bench voices** (`THE LIEUTENANT`, `THE PARTNER`, `THE BOY`) with free-form rulings, plus `ANCIENT REPTILIAN BRAIN` and `LIMBIC SYSTEM`, which need no bracket
+- **HTML from other editors works.** Files from Obsidian, Google Docs, Scrivener or Word are cleaned up before coloring. Your bold, italics, links, lists and so on are kept; the editor's own classes, colors and fonts are removed
 - **Plain text works too** (best effort): skill names in ALL CAPS at the start of a line are bolded and colored, and `**bold**` counts
 - **Your work is kept safe-ish.** It autosaves to your browser's local storage (never uploaded), shows when it was last saved, has Undo, and can restore your work after "Start over". Still keep a copy somewhere else
 - **Copy or download** the AO3-ready HTML when you're done
@@ -61,9 +62,10 @@ Drop your chapter's HTML in (or paste it, or plain text), skill checks get auto-
 
 ### Format a chapter from the CLI
 
-Transforms a chapter file and writes a `.formatted` copy alongside it, wrapping skill-check lines in the correct `de-convo` / `de-skill` / `de-check` spans. It runs the same pipeline as the web app: plain text gets paragraphs, typographic entities like `&rsquo;` become real characters, then every line is colored.
+Transforms a chapter file and writes a `.formatted` copy alongside it, wrapping skill-check lines in the correct `de-convo` / `de-skill` / `de-check` spans. It runs the same pipeline as the web app: HTML from other editors is cleaned up, plain text gets paragraphs, typographic entities like `&rsquo;` become real characters, then every line is colored.
 
 ```bash
+npm --prefix app install  # once
 npm run format -- chapters/ch2.html
 # Writes chapters/ch2.formatted.html
 ```
