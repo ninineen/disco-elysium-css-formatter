@@ -728,6 +728,18 @@ describe("markTypo", () => {
 });
 
 describe("recolorDocument", () => {
+  it.each([
+    ["Windows", "\r\n"],
+    ["old Mac", "\r"],
+  ])("colors every line of a file with %s line endings", (_label, ending) => {
+    const lines = ["<p>Before.</p>", "<p><strong>LOGIC</strong> [Easy: Success] — Hm.</p>", "<p>After.</p>"];
+
+    const result = recolorDocument(lines.join(ending));
+
+    expect(result).toBe(recolorDocument(lines.join("\n")));
+    expect(result).toContain('<span class="de-skill logic">LOGIC</span>');
+  });
+
   it("colors a line written as a check", () => {
     const input = "<p>LOGIC [Easy: Success] — Hm.</p>";
 

@@ -29,6 +29,7 @@ interface FormatterWorkspaceProps {
   onCaretLine: (line: number) => void;
   onEditorScroll: () => void;
   onPreviewScroll: () => void;
+  onPreviewMouseDown: (event: MouseEvent<HTMLDivElement>) => void;
   onPreviewClick: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
@@ -55,6 +56,7 @@ export default function FormatterWorkspace({
   onCaretLine,
   onEditorScroll,
   onPreviewScroll,
+  onPreviewMouseDown,
   onPreviewClick,
 }: FormatterWorkspaceProps) {
   const copy = FORMATTER_COPY;
@@ -123,7 +125,12 @@ export default function FormatterWorkspace({
             tabIndex={0}
             onScroll={onPreviewScroll}
           >
-            <div ref={previewRef} className="userstuff preview-pane" onClick={onPreviewClick} />
+            <div
+              ref={previewRef}
+              className="userstuff preview-pane"
+              onMouseDown={onPreviewMouseDown}
+              onClick={onPreviewClick}
+            />
           </div>
         </section>
       </div>

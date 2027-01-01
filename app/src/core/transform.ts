@@ -167,10 +167,11 @@ export function transformDocument(html: string): string {
  * transformDocument (e.g. after hand edits). Colored lines pass through
  * unchanged; newly well-formed check lines get colored. Lines in `keepAsIs`
  * (trimmed text the writer un-formatted or marked "not a check") are skipped.
+ * Windows line endings come out as plain "\n".
  */
 export function recolorDocument(html: string, keepAsIs: ReadonlySet<string> = new Set()): string {
   return decodeTypographicEntities(html)
-    .split("\n")
+    .split(/\r\n?|\n/)
     .map((line) => (keepAsIs.has(line.trim()) ? line : transformLine(line)))
     .join("\n");
 }

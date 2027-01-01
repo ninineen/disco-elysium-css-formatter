@@ -33,6 +33,9 @@ live on GitHub Pages.
   with labels on top of each other.
 - The preview text sat almost against the edge of its box.
 - The HTML box had a pale outline around it in dark mode.
+- Chapters saved with Windows line endings didn't get any colors.
+- After typing in the HTML box, the first click on a line in the preview did
+  nothing.
 
 ## [1.1.0] - 2026-12-04
 

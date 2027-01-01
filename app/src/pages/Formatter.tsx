@@ -64,6 +64,7 @@ export default function Formatter({ onOpenGuide }: FormatterProps) {
         onCaretLine={formatter.handleCaretLine}
         onEditorScroll={formatter.handleEditorScroll}
         onPreviewScroll={formatter.handlePreviewScroll}
+        onPreviewMouseDown={formatter.handlePreviewMouseDown}
         onPreviewClick={formatter.handlePreviewClick}
       />
       {formatter.menu && formatter.menuInfo && (

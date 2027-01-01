@@ -101,6 +101,7 @@ export function useFormatter() {
   const previewRef = useRef<HTMLDivElement>(null);
   const previewOuterRef = useRef<HTMLDivElement>(null);
   const previewBlocks = useRef<PreviewBlock[]>([]);
+  const [isPreviewPressed, setIsPreviewPressed] = useState(false);
   const editorRef = useRef<HtmlEditorHandle>(null);
   const drivingPane = useRef<Pane | null>(null);
   const driveTimeout = useRef<number | undefined>(undefined);
@@ -163,9 +164,21 @@ export function useFormatter() {
     };
   }, [htmlSource]);
 
+  // Ends a press on the preview, just after its click has been handled.
+  useEffect(() => {
+    if (!isPreviewPressed) return;
+    const release = () => window.setTimeout(() => setIsPreviewPressed(false));
+    const endings = ["mouseup", "dragend", "contextmenu"] as const;
+    endings.forEach((type) => window.addEventListener(type, release));
+    return () => endings.forEach((type) => window.removeEventListener(type, release));
+  }, [isPreviewPressed]);
+
   useEffect(() => {
     const preview = previewRef.current;
     if (!preview || htmlSource === null) return;
+    // Redrawing mid-press would swap out the pressed line and lose the click.
+    // Pressing leaves the HTML box, which often causes a redraw.
+    if (isPreviewPressed) return;
 
     previewBlocks.current = renderPreview(preview, htmlSource);
     for (const { element, line } of previewBlocks.current) {
@@ -177,7 +190,7 @@ export function useFormatter() {
       if (issue === undefined) element.removeAttribute("title");
       else element.setAttribute("title", issue);
     }
-  }, [activeLine, htmlSource, issues, markersInSync]);
+  }, [activeLine, htmlSource, isPreviewPressed, issues, markersInSync]);
 
   // Keyboard shortcuts while the workspace is open: Ctrl/Cmd+Z undoes menu
   // edits (the textarea keeps its own undo while focused), Ctrl/Cmd+Shift+C
@@ -293,6 +306,10 @@ export function useFormatter() {
     link.download = "chapter-formatted.html";
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function handlePreviewMouseDown(event: MouseEvent<HTMLDivElement>) {
+    if (event.button === 0) setIsPreviewPressed(true);
   }
 
   function handlePreviewClick(event: MouseEvent<HTMLDivElement>) {
@@ -466,6 +483,7 @@ export function useFormatter() {
     setActiveDifficulty: (difficulty: Difficulty) =>
       updateActiveLine((line) => applyDifficulty(line, difficulty)),
     setActiveVoice: (voice: string) => updateActiveLine((line) => applyVoice(line, voice)),
+    handlePreviewMouseDown,
     handlePreviewClick,
     handleCaretLine,
     handleEditorChange,

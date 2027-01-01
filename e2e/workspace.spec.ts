@@ -98,6 +98,23 @@ test("the preview scrolls with the wheel, the HTML follows, and a click picks th
   await expect(sourceLine).toHaveClass(/is-active/);
 });
 
+for (const [kind, typed] of [
+  ["plain text", "<p>Somebody claps.</p>"],
+  ["a new check", "<p>EMPATHY [Easy: Failure] — They mean it.</p>"],
+] as const) {
+  test(`the first click on a line opens its menu after typing ${kind}`, async ({ page }) => {
+    await loadText(page, SHORT_CHAPTER);
+    await source(page).fill(`${SHORT_CHAPTER}\n${typed}`);
+
+    // One press, held long enough for the HTML box to react to losing focus.
+    await preview(page).locator("p", { hasText: "LOGIC" }).click({ delay: 600 });
+
+    const menu = page.getByRole("menu", { name: "Line formatting" });
+    await expect(menu.locator(".skill-dropdown-item.is-current")).toContainText("LOGIC");
+    if (kind === "a new check") await expect(preview(page).locator(".de-skill.empathy")).toHaveText("EMPATHY");
+  });
+}
+
 for (const [screen, viewport, text] of [
   ["desktop", { width: 1280, height: 800 }, "MOTION ON THE FLOOR"],
   ["phone", { width: 390, height: 844 }, "LIMBIC SYSTEM"],
