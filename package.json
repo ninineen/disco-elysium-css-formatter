@@ -12,7 +12,11 @@
     "release": "ts-node scripts/release.ts",
     "release:dry": "ts-node scripts/release.ts --dry-run",
     "start": "npm run dev",
-    "test": "jest"
+    "test": "jest",
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test --project=visual",
+    "test:visual:update": "playwright test --project=visual --update-snapshots",
+    "check": "jest && npm --prefix app run --silent typecheck && npm run --silent test:e2e"
   },
   "repository": {
     "type": "git",
@@ -23,6 +27,7 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.0.0",
     "gh-pages": "^6.3.0",

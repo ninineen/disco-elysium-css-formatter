@@ -6,7 +6,7 @@ describe("decodeTypographicEntities", () => {
       decodeTypographicEntities(
         "&ldquo;Detective Du Bois,&rdquo; Kim&rsquo;s voice&nbsp;crackles &mdash; sharp."
       )
-    ).toBe("“Detective Du Bois,” Kim’s voice crackles — sharp.");
+    ).toBe("“Detective Du Bois,” Kim’s voice\u00a0crackles — sharp.");
   });
 
   it("decodes hex and decimal numeric entities", () => {

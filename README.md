@@ -76,6 +76,8 @@ npm test
 
 Unit tests for the parser, the line menu edits and the save-time wording live next to the code in `app/src/core/*.test.ts`, plus the CLI tests in `scripts/`.
 
+`npm run check` runs those, the app's type check and the browser tests in `e2e/`. The browser tests need Chromium and Firefox once: `npx playwright install chromium firefox`. On a Mac it also compares the pages with the pictures in `e2e/visual.spec.ts-snapshots/`; other systems skip that. After a change that's meant to look different, run `npm run test:visual:update` to retake them.
+
 ### Build / deploy to GitHub Pages
 
 Builds the web app into `build/`, publishes it, then releases the version.
