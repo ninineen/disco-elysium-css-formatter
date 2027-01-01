@@ -9,6 +9,8 @@ went live on GitHub Pages.
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-01
+
 ### Added
 
 - You can use HTML from other editors, like Obsidian, Google Docs, Scrivener or
@@ -200,6 +202,7 @@ saved.
 
 - First release, with the chapter formatter and a local AO3 previewer.
 
-[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ninineen/disco-elysium-css-formatter/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ninineen/disco-elysium-css-formatter/releases/tag/v1.0.0
