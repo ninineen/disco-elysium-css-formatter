@@ -118,6 +118,9 @@ export default function FormatterWorkspace({
             id="workskin"
             className="preview-pane-outer"
             ref={previewOuterRef}
+            role="region"
+            aria-label="Preview"
+            tabIndex={0}
             onScroll={onPreviewScroll}
           >
             <div ref={previewRef} className="userstuff preview-pane" onClick={onPreviewClick} />

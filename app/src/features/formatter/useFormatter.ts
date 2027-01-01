@@ -17,6 +17,7 @@ import {
 } from "../../core/paneSync";
 import { diagnoseLine, misspeltLabel, recolorDocument, transformDocument } from "../../core/transform";
 import { copyText } from "./copyText";
+import { renderPreview, type PreviewBlock } from "./previewBlocks";
 
 interface MenuPosition {
   x: number;
@@ -99,12 +100,12 @@ export function useFormatter() {
   const copyStatusTimeout = useRef<number | undefined>(undefined);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewOuterRef = useRef<HTMLDivElement>(null);
+  const previewBlocks = useRef<PreviewBlock[]>([]);
   const editorRef = useRef<HtmlEditorHandle>(null);
   const drivingPane = useRef<Pane | null>(null);
   const driveTimeout = useRef<number | undefined>(undefined);
 
   const lines = useMemo(() => (htmlSource ?? "").split("\n"), [htmlSource]);
-  const blockLines = useMemo(() => findBlockLines(lines), [lines]);
   // While typing, checks run on a short delay; everything else is immediate.
   const [checkedSource, setCheckedSource] = useState(htmlSource);
   const isTyping = useRef(false);
@@ -166,17 +167,17 @@ export function useFormatter() {
     const preview = previewRef.current;
     if (!preview || htmlSource === null) return;
 
-    preview.innerHTML = htmlSource;
-    Array.from(preview.children).forEach((child, index) => {
-      const line = blockLines[index];
-      child.classList.toggle("active-block", line === activeLine);
+    previewBlocks.current = renderPreview(preview, htmlSource);
+    for (const { element, line } of previewBlocks.current) {
+      element.classList.add("preview-block");
+      element.classList.toggle("active-block", line === activeLine);
       // Preview-only markers; they never reach the copied HTML.
-      const issue = line === undefined || !markersInSync ? undefined : issues.get(line);
-      child.classList.toggle("needs-check", issue !== undefined);
-      if (issue === undefined) child.removeAttribute("title");
-      else child.setAttribute("title", issue);
-    });
-  }, [activeLine, blockLines, htmlSource, issues, markersInSync]);
+      const issue = markersInSync ? issues.get(line) : undefined;
+      element.classList.toggle("needs-check", issue !== undefined);
+      if (issue === undefined) element.removeAttribute("title");
+      else element.setAttribute("title", issue);
+    }
+  }, [activeLine, htmlSource, issues, markersInSync]);
 
   // Keyboard shortcuts while the workspace is open: Ctrl/Cmd+Z undoes menu
   // edits (the textarea keeps its own undo while focused), Ctrl/Cmd+Shift+C
@@ -272,7 +273,7 @@ export function useFormatter() {
     if (next === undefined) return;
     setActiveLine(next);
     setEditorScrollNonce((nonce) => nonce + 1);
-    const block = previewRef.current?.children[blockLines.indexOf(next)];
+    const block = previewBlocks.current.find(({ line }) => line === next)?.element;
     if (!block) {
       setMenu(null);
       return;
@@ -295,32 +296,30 @@ export function useFormatter() {
   }
 
   function handlePreviewClick(event: MouseEvent<HTMLDivElement>) {
-    const preview = previewRef.current;
     const target = event.target;
-    if (!preview || !(target instanceof Element)) return;
+    if (!(target instanceof Element)) return;
 
-    const block = getDirectPreviewChild(preview, target);
+    const block = previewBlocks.current.find(({ element }) => element.contains(target));
     if (!block) {
       setMenu(null);
       setActiveLine(null);
       return;
     }
 
-    const previewIndex = Array.from(preview.children).indexOf(block);
-    const lineIndex = blockLines[previewIndex];
-    if (lineIndex === undefined) return;
-
-    setActiveLine(lineIndex);
+    // Hold off the editor→preview scroll sync so the line stays by its menu.
+    markDrivingPane("preview");
+    setActiveLine(block.line);
     setEditorScrollNonce((nonce) => nonce + 1);
-    setMenu(getMenuPosition(event.clientX, block.getBoundingClientRect().bottom));
+    setMenu(getMenuPosition(event.clientX, block.element.getBoundingClientRect().bottom));
   }
 
   function handleCaretLine(line: number) {
     if (menu) return;
     setActiveLine(line);
-    const previewIndex = blockLines.indexOf(line);
-    if (previewIndex === -1) return;
-    previewRef.current?.children[previewIndex]?.scrollIntoView({ block: "nearest" });
+    // The preview follows the caret; don't let that scroll the editor back.
+    markDrivingPane("source");
+    const block = previewBlocks.current.find((candidate) => candidate.line === line);
+    block?.element.scrollIntoView({ block: "nearest" });
   }
 
   function handleEditorChange(value: string) {
@@ -360,10 +359,15 @@ export function useFormatter() {
       return;
     }
 
-    const previewIndex = nearestBlockIndex(blockLines, topLine.line);
-    const previewChild = previewRef.current?.children[previewIndex];
-    if (!previewChild) return;
-    scrollElementIntoFraction(previewOuter, previewChild, topLine.fraction);
+    if (topLine.line === 0 && topLine.fraction >= 0) {
+      previewOuter.scrollTop = 0;
+      return;
+    }
+
+    const blocks = previewBlocks.current;
+    const block = blocks[nearestBlockIndex(blocks.map(({ line }) => line), topLine.line)];
+    if (!block) return;
+    scrollElementIntoFraction(previewOuter, block.element, topLine.fraction);
   }
 
   function handlePreviewScroll() {
@@ -371,18 +375,18 @@ export function useFormatter() {
     markDrivingPane("preview");
 
     const previewOuter = previewOuterRef.current;
-    const previewChildren = previewRef.current?.children;
-    if (!previewOuter || !previewChildren) return;
+    if (!previewOuter) return;
 
     if (isScrolledToBottom(previewOuter)) {
       editorRef.current?.scrollToBottom();
       return;
     }
 
-    const top = getTopVisibleFraction(previewOuter, previewChildren);
+    const blocks = previewBlocks.current;
+    const top = getTopVisibleFraction(previewOuter, blocks.map(({ element }) => element));
     if (!top) return;
 
-    const lineIndex = blockLines[top.index];
+    const lineIndex = blocks[top.index]?.line;
     if (lineIndex !== undefined) editorRef.current?.scrollToLine(lineIndex, top.fraction);
   }
 
@@ -469,16 +473,6 @@ export function useFormatter() {
     handleEditorScroll,
     handlePreviewScroll,
   };
-}
-
-function findBlockLines(lines: string[]): number[] {
-  return lines.flatMap((line, index) => (/^\s*</.test(line) ? [index] : []));
-}
-
-function getDirectPreviewChild(root: HTMLElement, target: Element): Element | null {
-  let node: Element | null = target;
-  while (node && node.parentElement !== root) node = node.parentElement;
-  return node;
 }
 
 function getMenuPosition(clickX: number, blockBottom: number): MenuPosition {

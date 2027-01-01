@@ -42,7 +42,7 @@
     linesToCheckTitle: "Lines that look like skill checks but weren't colored. Click to jump to the next one.",
   },
   panes: {
-    source: "HTML source (Scroll here)",
+    source: "HTML source",
     preview: "Preview. Click a line to set its skill or check result",
   },
   footer: {

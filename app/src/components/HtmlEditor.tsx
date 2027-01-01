@@ -70,8 +70,13 @@ function HtmlEditor(
 
   useEffect(() => {
     if (activeLine === null) return;
+    const container = scrollRef.current;
     const el = highlightRef.current?.children[activeLine];
-    el?.scrollIntoView({ block: "center" });
+    if (!container || !el) return;
+    // Not scrollIntoView, which on phones also scrolls the page away from the
+    // line that was clicked in the preview.
+    const centered = (container.clientHeight - el.getBoundingClientRect().height) / 2;
+    scrollElementIntoFraction(container, el, centered / container.clientHeight);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollNonce]);
 

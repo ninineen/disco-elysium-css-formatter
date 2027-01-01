@@ -7,6 +7,9 @@
   --text-dim: #6b6154;
   --accent: #a2382f;
   --accent-hover: #86271f;
+  /* Red behind white text; the dark theme's --accent is too light for that. */
+  --accent-solid: var(--accent);
+  --accent-solid-hover: var(--accent-hover);
   --tok-tag: #8a4f9e;
   --tok-attr: #7a5c2e;
   --tok-string: #2f6f44;
@@ -21,18 +24,21 @@
    (OS preference, or the user's saved choice from the header toggle). */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1c1a17;
-  --panel: #24211d;
+  /* Close to black, so the workskin's darker skill colors are easier to read. */
+  --bg: #060505;
+  --panel: #0e0c0a;
   --border: #3a352d;
   --text: #eae5db;
   --text-dim: #a89e8c;
   --accent: #d9695f;
   --accent-hover: #e8837a;
+  --accent-solid: #b94a40;
+  --accent-solid-hover: #a63f36;
   --tok-tag: #c893dd;
   --tok-attr: #cdae72;
   --tok-string: #85c79c;
   --tok-entity: #dba672;
-  --tok-punct: #7d7365;
+  --tok-punct: #918676;
   --success: #3dbb7f;
   --failure: #e57373;
 }
@@ -118,8 +124,8 @@ body {
 }
 
 .nav-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
   color: #fff;
 }
 
@@ -461,13 +467,13 @@ body {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: var(--accent-solid-hover);
 }
 
 .formatter-panes {
@@ -571,6 +577,18 @@ body {
   outline: none;
 }
 
+/* ao3-screen.css gives every textarea a light inner shadow, which shows up as
+   a pale outline on the dark panel. */
+:root[data-theme="dark"] .editor-input {
+  box-shadow: none;
+}
+
+/* The textarea itself is clipped by its scroll box, so its pane shows focus. */
+.pane:has(.editor-input:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 /* Explicit opaque panel background while editing: some browsers (seen in
    Firefox dark mode) paint a light native background on a focused textarea,
    which made the light dark-mode text unreadable. */
@@ -616,26 +634,40 @@ body {
 
 .preview-pane-outer {
   flex: 1;
-  overflow: auto;
   scrollbar-color: var(--border) transparent;
-  padding: 1rem;
   font-size: 0.95rem;
+}
+
+/* ao3-screen.css gives #workskin auto margins and a max-width, which shrank
+   the preview to the width of its text, almost no padding, and a hidden
+   vertical overflow, which stopped it scrolling. The id is needed to beat it. */
+#workskin.preview-pane-outer {
+  margin: 0;
+  max-width: none;
+  padding: 1rem;
+  overflow: auto;
+}
+
+/* Inset, because .pane clips anything outside it. */
+.preview-pane-outer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .preview-pane {
   min-height: 100%;
 }
 
-.preview-pane > * {
+.preview-block {
   cursor: pointer;
   border-radius: 3px;
 }
 
-.preview-pane > *:hover {
+.preview-block:hover {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-.preview-pane > .active-block {
+.preview-pane .active-block {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
@@ -767,14 +799,13 @@ body {
 }
 
 /* Preview-only marker for lines that look like a check but weren't colored.
-   #workskin clips anything in its (tiny) gutter, so flagged lines get a small
-   indent to hold the bar; it disappears once the line is fixed. */
-.preview-pane > .needs-check {
+   Flagged lines get a small indent to hold the bar; it disappears once the line is fixed. */
+.preview-pane .needs-check {
   position: relative;
   padding-left: 0.75rem;
 }
 
-.preview-pane > .needs-check::before {
+.preview-pane .needs-check::before {
   content: "";
   position: absolute;
   left: 0;
@@ -1248,7 +1279,6 @@ button.inline-link {
   border-radius: 8px;
   background: var(--panel);
   overflow-x: auto;
-  /* Only very small screens scroll; keep that scrollbar quiet. */
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
   container-type: inline-size;
@@ -1330,6 +1360,49 @@ button.inline-link {
 
 .anatomy-above.anatomy-level-2 .anatomy-label {
   bottom: calc(100% + var(--tick-long) + 0.15rem);
+}
+
+/* Phones: the line shrinks to fit, which brings the labels too close, so some
+   move aside. "What the skill says" wraps and swaps places with "Em dash". */
+@container (max-width: 40rem) {
+  .anatomy #workskin {
+    padding: 0 0.5rem;
+  }
+
+  .anatomy .anatomy-line {
+    --tick-long: 3.1rem;
+    padding-left: 0.75rem;
+    padding-right: 0.25rem;
+    font-size: min(1.5rem, calc((100cqi - 2.25rem) / 20));
+  }
+
+  .anatomy-open .anatomy-label {
+    transform: translateX(-75%);
+  }
+
+  .anatomy-close .anatomy-label {
+    transform: translateX(-25%);
+  }
+
+  .anatomy-dash::after {
+    height: var(--tick-long);
+  }
+
+  .anatomy-dash.anatomy-below .anatomy-label {
+    top: calc(100% + var(--tick-long) + 0.15rem);
+  }
+
+  .anatomy-says::after {
+    height: var(--tick-short);
+  }
+
+  .anatomy-says.anatomy-below .anatomy-label {
+    top: calc(100% + var(--tick-short) + 0.15rem);
+    width: min-content;
+    min-width: 4.5rem;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 /* Spaces stay real spaces, marked with the usual visible-space cup (␣). */

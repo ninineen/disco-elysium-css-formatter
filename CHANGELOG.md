@@ -9,6 +9,31 @@ live on GitHub Pages.
 
 ## [Unreleased]
 
+### Changed
+
+- Dark mode has a darker background, so skill colors are easier to read. The
+  red buttons and the HTML box's brackets are clearer too.
+- The HTML box gets a red border while you're typing in it.
+
+### Fixed
+
+- The preview shrank to the width of its text when a chapter only had short
+  lines, and stopped growing on very wide screens. It now always fills its box.
+- Loading a chapter saved as a full web page could shrink or restyle the whole
+  app, because the chapter's own styles applied to it. The preview now ignores
+  them. The HTML you copy or download is unchanged.
+- Clicking a line in the preview could edit a different line of the HTML, in
+  chapters saved as a full web page or wrapped in a tag like `<blockquote>`.
+- The preview couldn't be scrolled directly, only by scrolling the HTML. Both
+  boxes now scroll, and each follows the other, so the HTML box's label no
+  longer says "Scroll here". The preview scrolls with the keyboard too.
+- Clicking a line could slide the preview away from its menu, or make the whole
+  page jump on phones. The line now stays where you clicked it.
+- The "Anatomy of a skill check" diagram in the Guide was cut off on phones,
+  with labels on top of each other.
+- The preview text sat almost against the edge of its box.
+- The HTML box had a pale outline around it in dark mode.
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed
