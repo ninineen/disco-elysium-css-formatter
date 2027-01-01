@@ -16,6 +16,9 @@ went live on GitHub Pages.
   came with its own classes and styles. Bold, italics, underline,
   strikethrough, centering, headings, lists, links and images are kept. Text
   colors, fonts and classes that aren't from the workskin are removed.
+- More ways of writing a check get colored: a colon after the name, the name in
+  Title Case or italics, the bracket inside the bold, a sub-skill like `(Sight)`
+  outside the bold, and several checks in one paragraph separated by `<br>`.
 
 ### Changed
 

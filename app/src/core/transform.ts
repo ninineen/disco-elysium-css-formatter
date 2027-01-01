@@ -3,11 +3,11 @@ import { decodeTypographicEntities } from "./entities";
 
 /**
  * Given the raw skill label from inside <strong>…</strong>, return the CSS
- * class, or null if the label is not a recognised skill name.
+ * class, or null if the label is not a recognised skill name, in any case.
  * Sub-skills like "PERCEPTION (HEARING)" map to "perception".
  */
 export function skillClass(label: string): SkillClass | null {
-  const base = label.replace(/\s*\(.*\)$/, "").trim();
+  const base = label.replace(/\s*\(.*\)$/, "").trim().toUpperCase();
   return findSkill(base)?.className ?? null;
 }
 
@@ -90,7 +90,7 @@ function tryTransformBenchLine(line: string): string | null {
  */
 export function transformLine(input: string): string {
   if (input.includes('class="de-skill')) return colorPlainBracket(input);
-  const line = boldBareLabel(input);
+  const line = tidyLabel(boldBareLabel(input));
   const benchLine = tryTransformBenchLine(line);
   if (benchLine !== null) return benchLine;
 
@@ -110,6 +110,8 @@ export function transformLine(input: string): string {
 
   const trimmedRest = rest.trimStart();
   if (!trimmedRest) return line;
+  // "Logic" in bold may be ordinary prose; only a result makes it a check.
+  if (rawLabel !== rawLabel.toUpperCase() && !STARTS_WITH_RESULT.test(trimmedRest)) return line;
 
   const bracketStart = trimmedRest.indexOf("[");
   if (bracketStart !== 0) {
@@ -159,7 +161,7 @@ export function transformLine(input: string): string {
  * HTML pane reads as prose rather than entity soup.
  */
 export function transformDocument(html: string): string {
-  return recolorDocument(wrapPlainText(html));
+  return recolorDocument(splitChecks(wrapPlainText(html)));
 }
 
 /**
@@ -191,6 +193,61 @@ function boldBareLabel(line: string): string {
   const name = (match[1] ?? "").trim();
   if (skillClass(name) === null && findBenchVoice(name) === undefined) return line;
   return `<p><strong>${name}</strong>${match[2]}${line.slice(match[0].length)}`;
+}
+
+const STARTS_WITH_RESULT = /^\[\s*(?:—|[^\]<]*:\s*(?:critical\s+)?(?:success|failure))\s*\]/i;
+const USUAL_LABEL = /^<p><strong>[^<[:]*<\/strong>\s*\[/;
+// A bold name and its [bracket], with room for italics around the name, a
+// colon or a (sub-skill) after it, and the bracket inside or outside the bold.
+const LOOSE_LABEL =
+  /^<p>(<em>)?<strong>(<em>)?([^<[:]+?)\s*:?\s*(\[[^\]<]*\])?\s*(<\/em>)?<\/strong>(<\/em>)?\s*:?\s*(\([^)<]*\))?\s*:?\s*(\[[^\]<]*\])?/;
+
+/**
+ * Rewrite other ways of typing a check, like <strong>LOGIC:</strong> [Easy:
+ * Success] or <strong>LOGIC [Easy: Success]</strong>, the usual way. Only for
+ * a known skill with a result, so ordinary bold prose is left alone.
+ */
+function tidyLabel(line: string): string {
+  if (USUAL_LABEL.test(line)) return line;
+  const match = line.match(LOOSE_LABEL);
+  if (!match) return line;
+  const [whole, emOutside, emInside, name = "", innerBracket, emInsideEnd, emOutsideEnd, subSkill, outerBracket] = match;
+  const bracket = innerBracket ?? outerBracket ?? "";
+  const label = subSkill ? `${name} ${subSkill}` : name;
+  if (skillClass(label) === null || !STARTS_WITH_RESULT.test(bracket)) return line;
+  if ((emInside === undefined) !== (emInsideEnd === undefined)) return line;
+
+  let rest = `${innerBracket ? outerBracket ?? "" : ""}${line.slice(whole.length)}`;
+  // Italics over the whole line: keep them on what the skill says.
+  if (emOutside && !emOutsideEnd) rest = rest.replace(/^(\s*[—–-]\s*)?/, "$1<em>");
+  const gap = /^(?:\s|<\/p>)/.test(rest) ? "" : " ";
+  return `<p><strong>${label}</strong> ${bracket}${gap}${rest}`;
+}
+
+/** Checks separated by <br> in one paragraph each get a paragraph of their own. */
+function splitChecks(html: string): string {
+  return html.replace(/^<p>(.*<br ?\/?>.*)<\/p>(?=\r?$)/gm, (whole, inner: string) => {
+    const parts = inner.split(/<br ?\/?>/);
+    if (!parts.every(isBalanced)) return whole;
+    const isCheck = parts.map((part) => transformLine(`<p>${part.trim()}</p>`).startsWith('<p class="de-'));
+    if (!isCheck.includes(true, 1)) return whole;
+    return parts
+      .map((part, index) => (index === 0 ? part : isCheck[index] ? `</p>\n<p>${part.trim()}` : `<br>${part}`))
+      .join("")
+      .replace(/^(.*)$/s, "<p>$1</p>")
+      .replace(/^<p>\s*<\/p>\n/, "");
+  });
+}
+
+/** Whether every tag opened in a piece of a paragraph is closed in it too. */
+function isBalanced(html: string): boolean {
+  const open: string[] = [];
+  for (const [, slash, name = ""] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)[^>]*>/gi)) {
+    if (!slash) {
+      if (name !== "img") open.push(name);
+    } else if (open.pop() !== name) return false;
+  }
+  return open.length === 0;
 }
 
 /**

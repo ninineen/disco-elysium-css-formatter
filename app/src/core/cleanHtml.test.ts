@@ -1,6 +1,6 @@
 import { JSDOM } from "jsdom";
 import { cleanHtml } from "./cleanHtml";
-import { transformDocument } from "./transform";
+import { findUnrecognizedLines, transformDocument } from "./transform";
 
 const { window } = new JSDOM("");
 const clean = (html: string) => cleanHtml(html, window);
@@ -91,6 +91,58 @@ Success] — <i>It was plugged in.</i><o:p></o:p></span></p>
     "<div>The kettle clicks off.<br><br><b>LOGIC</b> [Easy: Success] — <i>It was plugged in.</i><br>\n<br>" +
     "<b>HALF-LIGHT</b> [—] — <i>Unplug it.</i><br><br>Nobody <i>claps</i>.</div>",
 };
+
+describe("ways of writing the same check", () => {
+  const RESULT = "[Easy: Success]";
+  const SAID = "It was plugged in.";
+  const LOGIC = `<p><strong>LOGIC</strong> ${RESULT} — ${SAID}</p>`;
+  const colored = (name: string, said = ` — ${SAID}`, skill = "logic") =>
+    `<p class="de-convo"><span class="de-skill ${skill}">${name}</span> <span class="de-check success">${RESULT}</span>${said}</p>`;
+  const DRAMA = colored("DRAMA", " — Bravo.", "drama");
+
+  it.each([
+    ["AO3's own format", LOGIC, colored("LOGIC")],
+    ["space inside the bold", LOGIC.replace("LOGIC", "LOGIC "), colored("LOGIC ")],
+    ["two paragraphs on one line", `${LOGIC}<p><strong>DRAMA</strong> ${RESULT} — Bravo.</p>`, `${colored("LOGIC")}\n${DRAMA}`],
+    ["checks separated by <br>", LOGIC.replace("</p>", `<br /><strong>DRAMA</strong> ${RESULT} — Bravo.</p>`), `${colored("LOGIC")}\n${DRAMA}`],
+    ["spaces before the paragraph", `   ${LOGIC}`, colored("LOGIC")],
+    ["spaces after the paragraph", `${LOGIC}   `, colored("LOGIC")],
+    ["a paragraph split over two lines", LOGIC.replace("— ", "—\n"), colored("LOGIC")],
+    ["Windows line endings", `${LOGIC}\r\n<p>Hi.</p>`, `${colored("LOGIC")}\n<p>Hi.</p>`],
+    ["<b>", LOGIC.replace(/strong/g, "b"), colored("LOGIC")],
+    ["a colon after the name", LOGIC.replace("</strong>", "</strong>:"), colored("LOGIC")],
+    ["a colon inside the bold", LOGIC.replace("LOGIC", "LOGIC:"), colored("LOGIC")],
+    ["a class on the paragraph", LOGIC.replace("<p>", '<p class="x">'), colored("LOGIC")],
+    ["dir on the paragraph", LOGIC.replace("<p>", '<p dir="ltr">'), colored("LOGIC")],
+    ["tags on their own lines", `<p>\n  <strong>LOGIC</strong>\n  ${RESULT} — ${SAID}\n</p>`, colored("LOGIC")],
+    ["a <div> paragraph", LOGIC.replace(/p>/g, "div>"), colored("LOGIC")],
+    ["bold from a styled span", LOGIC.replace("<strong>", '<span style="font-weight:bold">').replace("</strong>", "</span>"), colored("LOGIC")],
+    ["bold inside italics", LOGIC.replace("<strong>LOGIC</strong>", "<em><strong>LOGIC</strong></em>"), colored("LOGIC")],
+    ["italics over the whole line", `<p><em><strong>LOGIC</strong> ${RESULT} — ${SAID}</em></p>`, colored("LOGIC", ` — <em>${SAID}</em>`)],
+    ["the bracket inside the bold", `<p><strong>LOGIC ${RESULT}</strong> — ${SAID}</p>`, colored("LOGIC")],
+    ["the name in Title Case", LOGIC.replace("LOGIC", "Logic"), colored("Logic")],
+    ["the sub-skill outside the bold", `<p><strong>PERCEPTION</strong> (Sight) ${RESULT} — ${SAID}</p>`, colored("PERCEPTION (Sight)", undefined, "perception")],
+  ])("colors a check with %s", (_way, html, expected) => {
+    const result = transformDocument(clean(html));
+
+    expect(result).toBe(expected);
+    expect(findUnrecognizedLines(result.split("\n"))).toEqual([]);
+  });
+
+  it.each([
+    "<p><strong>Logic</strong> [sic] is what he called it.</p>",
+    "<p><strong>Logic</strong> — who had lost every roll — said nothing.</p>",
+    "<p><strong>Logic:</strong> the art of being right too late.</p>",
+    "<p><strong>Limbic system</strong> failure, the doctor says.</p>",
+    "<p><strong>Kim:</strong> [Easy: Success] is not a greeting.</p>",
+    "<p>He tried <strong>Logic</strong> [Easy: Success] and then the door.</p>",
+    "<p><em><strong>Empathy</strong></em> is free.</p>",
+    "<p><strong>Authority is earned [Easy: Success]</strong></p>",
+    "<p>One line.<br /><strong>Logic</strong> is on the next one.</p>",
+  ])("leaves prose that only looks like a check alone: %s", (html) => {
+    expect(transformDocument(clean(html))).toBe(html);
+  });
+});
 
 describe("cleanHtml", () => {
   it.each(Object.entries(EXPORTS))("turns HTML from %s into AO3's plain format", (_editor, html) => {
